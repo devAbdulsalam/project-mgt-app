@@ -33,6 +33,7 @@ export function AuthShell({
 					rgba(17, 13, 84, 0.7),
 					rgba(34, 190, 106, 0.7)),
 					url(${smilingBg})`,
+					// backgroundRepeat: 'repeat',
 					backgroundSize: 'cover',
 					backgroundPosition: 'center',
 				}}
