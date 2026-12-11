@@ -25,6 +25,7 @@ interface LiveOrg {
 	prefix: string | null;
 	plan: string;
 	role: string;
+	client_id?: string | null;
 	industry?: string;
 	timezone?: string;
 	timezone_label?: string;
@@ -48,6 +49,7 @@ const ROLE_LABELS: Record<string, Role> = {
 	admin: 'Admin',
 	member: 'Support agent',
 	viewer: 'Viewer',
+	client: 'Viewer',
 };
 
 function toOrg(org: LiveOrg): Org {
@@ -66,6 +68,8 @@ function toOrg(org: LiveOrg): Org {
 		setupStepsTotal: 5,
 		invitesAccepted: 0,
 		invitesSent: 0,
+		memberRole: org.role,
+		clientId: org.client_id ?? null,
 	};
 }
 

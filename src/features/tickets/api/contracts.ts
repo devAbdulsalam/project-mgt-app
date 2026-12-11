@@ -35,6 +35,19 @@ export interface TicketCommentDto {
 	mentions: string[];
 	edited_at: string | null;
 	created_at: string;
+	refs?: { id: string; key: string; title: string; status: WireStatus }[];
+	attachments?: TicketAttachmentDto[];
+	web_links?: WebLinkDto[];
+}
+
+export interface WebLinkDto {
+	id: string;
+	url: string;
+	title: string | null;
+	comment_id: string | null;
+	created_by: string | null;
+	created_by_name: string | null;
+	created_at: string;
 }
 
 export interface TicketActivityDto {
@@ -179,8 +192,9 @@ export interface TicketDto {
 	subtasks?: TicketSubtaskDto[];
 	links?: TicketLinkDto[];
 	attachments?: TicketAttachmentDto[];
+	web_links?: WebLinkDto[];
 
-	meta?: { transitions: { to: WireStatus; name: string }[] };
+	meta?: { transitions: { to: WireStatus; name: string }[]; client_view?: boolean };
 }
 
 /** Keyset pagination: pass `next_cursor` back as `cursor`. */
@@ -240,6 +254,11 @@ export interface CreateTicketPayload {
 	 * they attached.
 	 */
 	attachment_ids?: string[];
+	parent_id?: string;
+	epic_id?: string;
+	/** Existing tickets this one relates to, by key. */
+	related_keys?: string[];
+	web_links?: { url: string; title?: string }[];
 }
 
 export interface UpdateTicketPayload {
@@ -263,6 +282,19 @@ export interface CommentPayload {
 	body: string;
 	internal: boolean;
 	channel?: Channel;
+	attachment_ids?: string[];
+	web_links?: { url: string; title?: string }[];
+	ref_keys?: string[];
+}
+
+/** One entry in the Parent / Related ticket pickers. */
+export interface TicketChoiceDto {
+	id: string;
+	key: string;
+	title: string;
+	type: WireType;
+	status: WireStatus;
+	project_key: string | null;
 }
 
 export type { Attachment, Impact, Priority, TicketLink };

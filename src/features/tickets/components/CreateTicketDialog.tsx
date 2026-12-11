@@ -3,7 +3,7 @@ import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronDown, Paperclip, Shield, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Lock, Paperclip, Plus, Shield, X } from 'lucide-react';
 import {
 	Button,
 	Checkbox,
@@ -39,6 +39,12 @@ import { useAuthStore } from '@/shared/lib/auth-store';
 import { isLiveApi } from '@/shared/lib/live-api';
 import { useClientStats, useEpics, useMembers } from '@/api/resources';
 import { createTicketMutation } from '../api/mutations';
+import type { TicketChoiceDto } from '../api/contracts';
+import { useWorkspaceRole } from '@/shared/lib/workspace-role';
+import { LinkCollector } from './AttachmentBits';
+import { ATTACHMENT_ICON } from './attachments';
+import { ChoiceRow, TicketPicker } from './TicketPicker';
+import { useTicketChoices } from '../hooks/useTicketChoices';
 
 const impacts: Impact[] = [
 	'S1 · Branch down',
@@ -110,6 +116,8 @@ const schema = z.object({
 	dueDate: z.string().optional(),
 	sprint: z.string().optional(),
 	epicId: z.string().optional(),
+	/** "epic:<id>" for a project epic, "ticket:<id>" for an existing ticket. */
+	parent: z.string().optional(),
 	storyPoints: z.string().optional(),
 	createAnother: z.boolean(),
 });
@@ -122,18 +130,25 @@ export function CreateTicketDialog({
 	onClose,
 	onCreated,
 	defaultProjectKey,
+	lockProject = false,
 	defaults,
 }: {
 	open: boolean;
 	onClose: () => void;
 	onCreated?: (key: string) => void;
 	defaultProjectKey?: string;
+	/** Opened from inside a project: the ticket goes there and the project is not offered as a choice. */
+	lockProject?: boolean;
 	defaults?: Partial<
 		Pick<FormValues, 'clientId' | 'asset' | 'title' | 'priority' | 'type'>
 	>;
 }) {
 	const actor = useActor();
 	const live = isLiveApi();
+	const who = useWorkspaceRole();
+	const locked = lockProject && Boolean(defaultProjectKey);
+	const [related, setRelated] = useState<TicketChoiceDto[]>([]);
+	const [links, setLinks] = useState<{ url: string; title?: string }[]>([]);
 	const orgSlug = useAuthStore((s) => s.org?.slug ?? '');
 	const { projects: availableProjects, loading: projectsLoading } =
 		useProjectList(orgSlug);
@@ -176,6 +191,8 @@ export function CreateTicketDialog({
 			...(savedDraft ?? {}),
 			...(defaultProjectKey ? { projectKey: defaultProjectKey } : {}),
 			...(defaults ?? {}),
+			// A parent belongs to one project; a restored draft may name another.
+			parent: '',
 		},
 	});
 	// Re-apply caller defaults whenever the dialog is opened for a new context (e.g. a different asset).
@@ -192,10 +209,18 @@ export function CreateTicketDialog({
 	// projectKey must be declared before any hook that depends on it (e.g. useEpics).
 	const projectKey = useWatch({ control, name: 'projectKey' });
 
-	const clientQuery = useClientStats(orgSlug);
-	const memberQuery = useMembers(orgSlug);
+	// Client logins cannot list the client book, the team or the epics; the
+	// server sets their company and leaves assignment to the team.
+	const staffOrg = who.isClient ? '' : orgSlug;
+	const clientQuery = useClientStats(staffOrg);
+	const memberQuery = useMembers(staffOrg);
 	// useEpics is called after projectKey is declared — avoids TDZ crash.
-	const epicQuery = useEpics(orgSlug, projectKey || undefined);
+	const epicQuery = useEpics(staffOrg, projectKey || undefined);
+	const parentQuery = useTicketChoices(projectKey || undefined, '', open);
+	const parentChoices = useMemo(
+		() => (parentQuery.data ?? []).filter((t) => t.status !== 'closed'),
+		[parentQuery.data],
+	);
 	const clientChoices = useMemo(
 		() =>
 			live
@@ -215,13 +240,20 @@ export function CreateTicketDialog({
 					})),
 		[live, clientQuery.data],
 	);
-	const memberChoices = useMemo(
-		() =>
-			live
-				? (memberQuery.data ?? []).map((m) => ({ id: m.id, name: m.name }))
-				: team.filter((m) => m.id !== 'u_amr'),
-		[live, memberQuery.data],
-	);
+	const project = projects.find((p) => p.key === projectKey);
+	// Admins and the project's lead hand work to anyone on the team; everyone
+	// else can take it themselves or leave it for triage.
+	const canAssignAnyone = who.isAdmin || (!!project && project.leadId === who.userId);
+	const memberChoices = useMemo(() => {
+		const all = live
+			? (memberQuery.data ?? [])
+					.filter((m) => m.role !== 'client' && m.status !== 'deactivated' && m.status !== 'suspended')
+					.map((m) => ({ id: m.id, name: m.name }))
+			: team.filter((m) => m.id !== 'u_amr');
+		if (canAssignAnyone) return all;
+		const me = all.find((m) => m.id === who.userId);
+		return [me ?? { id: who.userId, name: `${actor.name} (me)` }];
+	}, [live, memberQuery.data, canAssignAnyone, who.userId, actor.name]);
 	const epicChoices = useMemo(
 		() =>
 			live
@@ -235,8 +267,15 @@ export function CreateTicketDialog({
 	const title = useWatch({ control, name: 'title' });
 	const priority = useWatch({ control, name: 'priority' });
 	const labels = useWatch({ control, name: 'labels' });
-	const project = projects.find((p) => p.key === projectKey);
 	const isService = project ? project.kind !== 'software' : type === 'support';
+
+	// Parent and related tickets belong to the project; a new project starts clean.
+	const [prevProject, setPrevProject] = useState(projectKey);
+	if (prevProject !== projectKey) {
+		setPrevProject(projectKey);
+		setValue('parent', '');
+		setRelated((r) => r.filter((t) => t.project_key === projectKey));
+	}
 	const client = clientChoices.find((c) => c.id === clientId);
 	const liveCreate = useMutation(
 		createTicketMutation(queryClient, { org: orgSlug }, projectKey || ''),
@@ -330,11 +369,11 @@ export function CreateTicketDialog({
 			type: v.type,
 			priority: v.priority,
 			channel: isService ? 'internal' : 'internal',
-			clientId: isService ? v.clientId : undefined,
+			clientId: isService && !who.isClient ? v.clientId : undefined,
 			site: client?.sites[0],
-			assigneeId: v.assigneeId || undefined,
-			reporterName: v.reporterName || undefined,
-			reporterIsClient: !!v.reporterName && !!client,
+			assigneeId: who.isClient ? undefined : v.assigneeId || undefined,
+			reporterName: who.isClient ? undefined : v.reporterName || undefined,
+			reporterIsClient: who.isClient || (!!v.reporterName && !!client),
 			labels: (v.labels ?? '')
 				.split(',')
 				.map((s) => s.trim().toLowerCase().replace(/\s+/g, '-'))
@@ -342,7 +381,10 @@ export function CreateTicketDialog({
 			description: v.description,
 			dueAt: fromDateInputValue(v.dueDate ?? ''),
 			sprint: v.sprint || undefined,
-			epicId: v.epicId || undefined,
+			epicId: v.parent?.startsWith('epic:') ? v.parent.slice(5) : undefined,
+			parentId: v.parent?.startsWith('ticket:') ? v.parent.slice(7) : undefined,
+			relatedKeys: related.map((t) => t.key),
+			webLinks: links,
 			asset: v.asset || undefined,
 			impact: (v.impact as Impact) || undefined,
 			storyPoints: v.storyPoints ? Number(v.storyPoints) : undefined,
@@ -371,6 +413,8 @@ export function CreateTicketDialog({
 			tone: 'success',
 			description: created.title,
 		});
+		setRelated([]);
+		setLinks([]);
 		if (v.createAnother) {
 			reset({ ...v, title: '', description: '', createAnother: true });
 			uploads.reset();
@@ -381,6 +425,36 @@ export function CreateTicketDialog({
 	});
 
 	const projectEpics = epicChoices;
+	const typeChoices = who.isClient ? types.filter((t) => t !== 'epic') : types;
+
+	const parentPending = live && (parentQuery.isPending || (!who.isClient && epicQuery.isPending));
+	const parentField = (
+		<Field label="Parent / Epic" hint="an existing ticket in this project">
+			{(id) => (
+				<Select id={id} {...register('parent')} disabled={parentPending}>
+					<option value="">{parentPending ? 'Loading tickets…' : 'None'}</option>
+					{projectEpics.length ? (
+						<optgroup label="Epics">
+							{projectEpics.map((e) => (
+								<option key={e.id} value={`epic:${e.id}`}>
+									{e.name}
+								</option>
+							))}
+						</optgroup>
+					) : null}
+					{parentChoices.length ? (
+						<optgroup label="Tickets">
+							{parentChoices.map((t) => (
+								<option key={t.id} value={`ticket:${t.id}`}>
+									{t.key} · {t.title}
+								</option>
+							))}
+						</optgroup>
+					) : null}
+				</Select>
+			)}
+		</Field>
+	);
 
 	return (
 		<Dialog
@@ -461,7 +535,7 @@ export function CreateTicketDialog({
 							Type <em className="not-italic text-danger">*</em>
 						</legend>
 						<div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
-							{types.map((t) => {
+							{typeChoices.map((t) => {
 								const m = typeMeta[t];
 								const on = type === t;
 								return (
@@ -497,17 +571,30 @@ export function CreateTicketDialog({
 							required
 							error={formState.errors.projectKey?.message}
 						>
-							{(id) => (
-								<Select id={id} {...register('projectKey')}>
-									{projects.map((p) => (
-										<option key={p.key} value={p.key}>
-											{p.name} ({p.key})
-										</option>
-									))}
-								</Select>
-							)}
+							{(id) =>
+								locked ? (
+									<div
+										id={id}
+										className="flex h-9 items-center gap-2 rounded-sm border border-border bg-muted px-3 text-[13px] text-t1"
+										title="Opened from this project"
+									>
+										<Lock size={13} className="text-t3" aria-hidden />
+										<span className="truncate">
+											{project ? `${project.name} (${project.key})` : defaultProjectKey}
+										</span>
+									</div>
+								) : (
+									<Select id={id} {...register('projectKey')}>
+										{projects.map((p) => (
+											<option key={p.key} value={p.key}>
+												{p.name} ({p.key})
+											</option>
+										))}
+									</Select>
+								)
+							}
 						</Field>
-						{isService ? (
+						{isService && !who.isClient ? (
 							<Field label="Client" required>
 								{(id) => (
 									<Select
@@ -529,26 +616,10 @@ export function CreateTicketDialog({
 								)}
 							</Field>
 						) : (
-							<Field label="Parent / Epic">
-								{(id) => (
-									<Select
-										id={id}
-										{...register('epicId')}
-										disabled={live && epicQuery.isPending}
-									>
-										<option value="">
-											{live && epicQuery.isPending ? 'Loading epics…' : 'None'}
-										</option>
-										{projectEpics.map((e) => (
-											<option key={e.id} value={e.id}>
-												{e.name}
-											</option>
-										))}
-									</Select>
-								)}
-							</Field>
+							parentField
 						)}
 					</div>
+					{isService && !who.isClient ? <div className="grid gap-3.5 sm:grid-cols-2">{parentField}</div> : null}
 
 					<Field
 						label="Summary"
@@ -595,6 +666,7 @@ export function CreateTicketDialog({
 						)}
 					</Field>
 
+					{who.isClient ? null : (
 					<div className="grid gap-3.5 sm:grid-cols-2">
 						{isService ? (
 							<Field label="Asset">
@@ -645,6 +717,7 @@ export function CreateTicketDialog({
 							</Field>
 						)}
 					</div>
+					)}
 
 					<Field label="Attachments">
 						{(id) => (
@@ -708,6 +781,10 @@ export function CreateTicketDialog({
 														: 'border-border',
 												)}
 											>
+												{(() => {
+													const Icon = ATTACHMENT_ICON[f.kind] ?? Paperclip;
+													return <Icon size={16} className="shrink-0 text-t3" aria-hidden />;
+												})()}
 												<span className="min-w-0 flex-1">
 													<span className="flex items-center gap-1.5">
 														<span className="truncate font-medium">
@@ -759,6 +836,51 @@ export function CreateTicketDialog({
 							</div>
 						)}
 					</Field>
+
+					<Field label="Related tickets" hint="linked as “relates to”">
+						{() => (
+							<div className="flex flex-wrap items-center gap-1.5">
+								{related.map((t) => (
+									<span
+										key={t.id}
+										className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-white py-0.5 ps-2 pe-1 text-[12px]"
+									>
+										<span className="min-w-0 max-w-[260px]">
+											<ChoiceRow t={t} />
+										</span>
+										<button
+											type="button"
+											className="rounded-full p-0.5 text-t3 hover:bg-muted hover:text-t1"
+											onClick={() => setRelated((r) => r.filter((x) => x.id !== t.id))}
+											aria-label={`Remove ${t.key}`}
+										>
+											<X size={11} />
+										</button>
+									</span>
+								))}
+								{live ? (
+									<TicketPicker
+										projectKey={undefined}
+										side="bottom"
+										header="Link an existing ticket"
+										exclude={related.map((t) => t.key)}
+										onPick={(t) => setRelated((r) => (r.some((x) => x.id === t.id) ? r : [...r, t]))}
+										trigger={({ toggle, buttonProps }) => (
+											<Button size="sm" variant="ghost" onClick={toggle} {...buttonProps}>
+												<Plus size={13} aria-hidden /> Add ticket
+											</Button>
+										)}
+									/>
+								) : (
+									<span className="text-xs text-t3">Available with live data.</span>
+								)}
+							</div>
+						)}
+					</Field>
+
+					<Field label="Links" hint="docs, sheets, recordings">
+						{() => <LinkCollector links={links} onChange={setLinks} />}
+					</Field>
 				</div>
 
 				<div className="space-y-4 border-t border-border bg-[#fafbfc] px-5 py-5 sm:px-6 lg:border-t-0 lg:border-l">
@@ -773,7 +895,13 @@ export function CreateTicketDialog({
 							</Select>
 						)}
 					</Field>
-					<Field label="Assignee">
+					{who.isClient ? (
+						<p className="rounded-sm bg-info-bg px-3 py-2 text-xs text-info-fg">
+							The support team picks up and assigns your ticket. You'll be notified when it's completed.
+						</p>
+					) : null}
+					{who.isClient ? null : (
+					<Field label="Assignee" hint={canAssignAnyone ? undefined : '(you or unassigned)'}>
 						{(id) => (
 							<>
 								<Select id={id} {...register('assigneeId')}>
@@ -801,6 +929,8 @@ export function CreateTicketDialog({
 							</>
 						)}
 					</Field>
+					)}
+					{who.isClient ? null : (
 					<Field
 						label="Reporter"
 						hint={isService ? '(client contact)' : undefined}
@@ -813,6 +943,7 @@ export function CreateTicketDialog({
 							/>
 						)}
 					</Field>
+					)}
 					<Field label="Labels" hint="comma separated">
 						{(id) => (
 							<>

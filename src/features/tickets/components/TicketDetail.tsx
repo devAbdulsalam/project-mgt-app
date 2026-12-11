@@ -62,6 +62,7 @@ function TitleEditor({ ticket, className }: { ticket: Ticket; className?: string
 	const update = useDb((s) => s.updateTicket);
 	const [editing, setEditing] = useState(false);
 	const [draft, setDraft] = useState(ticket.title);
+	if (ticket.clientView) return <span className={className}>{ticket.title}</span>;
 	if (editing) {
 		return (
 			<input
@@ -121,7 +122,7 @@ function MoreMenu({ ticket, onClose, orgSlug }: { ticket: Ticket; onClose: () =>
 					),
 					icon: <Maximize2 size={14} />,
 				},
-				{ key: 'delete', label: 'Delete ticket', icon: <Trash2 size={14} />, danger: true, onSelect: a.remove },
+				...(ticket.clientView ? [] : [{ key: 'delete', label: 'Delete ticket', icon: <Trash2 size={14} />, danger: true, onSelect: a.remove }]),
 			]}
 		/>
 	);
@@ -168,7 +169,8 @@ export function TicketPanel({ ticket, onClose, orgSlug }: { ticket: Ticket; onCl
 						<Breadcrumb ticket={ticket} />
 						<div className="ms-auto flex items-center gap-1">
 							<button type="button" onClick={a.watch} className={cn('flex h-8 items-center gap-1.5 rounded-sm px-2 text-xs hover:bg-muted', a.watching ? 'text-brand-900' : 'text-t2')} aria-pressed={a.watching}>
-								{a.watching ? <Eye size={16} /> : <EyeOff size={16} />} {a.watching ? 'Watching' : 'Watch'} · {ticket.watcherIds.length}
+								{a.watching ? <Eye size={16} /> : <EyeOff size={16} />} {a.watching ? 'Watching' : 'Watch'}
+								{ticket.clientView ? null : ` · ${ticket.watcherIds.length}`}
 							</button>
 							<button type="button" onClick={a.copyLink} className="grid size-8 place-items-center rounded-sm text-t2 hover:bg-muted hover:text-t1" aria-label="Share">
 								<Share2 size={16} />
@@ -184,6 +186,8 @@ export function TicketPanel({ ticket, onClose, orgSlug }: { ticket: Ticket; onCl
 					</h2>
 					<div className="mt-3 flex flex-wrap items-center gap-2.5" data-tour="ticket-status">
 						<StatusMenu ticket={ticket} />
+						{ticket.clientView ? null : (
+						<>
 						{a.canResolve ? (
 							<Button variant="soft" size="md" onClick={a.resolve}>
 								<Check size={14} aria-hidden /> Resolve
@@ -211,6 +215,8 @@ export function TicketPanel({ ticket, onClose, orgSlug }: { ticket: Ticket; onCl
 								viewing now
 							</span>
 						) : null}
+						</>
+						)}
 					</div>
 				</header>
 
@@ -219,7 +225,7 @@ export function TicketPanel({ ticket, onClose, orgSlug }: { ticket: Ticket; onCl
 						<div className="space-y-7">
 							<DescriptionBlock ticket={ticket} />
 							<LabelsEditor ticket={ticket} />
-							<div data-tour="ticket-subtasks"><SubtaskList ticket={ticket} /></div>
+							{ticket.clientView && !ticket.subtasks.length ? null : <div data-tour="ticket-subtasks"><SubtaskList ticket={ticket} /></div>}
 							<LinkedIssues ticket={ticket} orgSlug={orgSlug} />
 							<section>
 								<LineTabs<Tab>
@@ -329,6 +335,7 @@ export function TicketMobilePage({ ticket, onClose, orgSlug }: { ticket: Ticket;
 			</div>
 
 			<div className="fixed inset-x-0 bottom-0 space-y-2.5 border-t border-border bg-canvas p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+				{ticket.clientView ? null : (
 				<div className="flex gap-2.5">
 					{a.canResolve ? (
 						<Button variant="primary" size="lg" className="flex-1 h-12 text-[15px]" onClick={a.resolve}>
@@ -349,6 +356,7 @@ export function TicketMobilePage({ ticket, onClose, orgSlug }: { ticket: Ticket;
 						items={[15, 30, 60].map((m) => ({ key: String(m), label: `+ ${m} min`, onSelect: () => a.log(m) }))}
 					/>
 				</div>
+				)}
 				<div data-tour="ticket-composer"><CommentComposer ticket={ticket} /></div>
 			</div>
 		</div>

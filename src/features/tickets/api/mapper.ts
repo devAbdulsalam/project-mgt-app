@@ -6,7 +6,7 @@
 // Everything that differs between the two is translated here and nowhere else,
 // so a component never has to know which side a value came from.
 
-import type { Attachment, Channel, Impact, Priority, Status, Ticket, Comment, Activity, Subtask, TicketLink } from '@/mocks/types';
+import type { Attachment, Channel, Impact, Priority, Status, Ticket, Comment, Activity, Subtask, TicketLink, WebLink } from '@/mocks/types';
 import type {
 	CreateTicketPayload,
 	TicketAttachmentDto,
@@ -15,6 +15,7 @@ import type {
 	TicketDto,
 	TicketLinkDto,
 	TicketSubtaskDto,
+	WebLinkDto,
 	WireImpact,
 	WirePriority,
 	WireStatus,
@@ -96,6 +97,19 @@ export function commentToDomain(dto: TicketCommentDto): Comment {
 		at: msRequired(dto.created_at),
 		channel: (dto.channel ?? undefined) as Channel | undefined,
 		fromClient: dto.from_client,
+		attachments: (dto.attachments ?? []).map(attachmentDtoToDomain),
+		webLinks: (dto.web_links ?? []).map(webLinkToDomain),
+		refs: (dto.refs ?? []).map((r) => ({ key: r.key, title: r.title, status: statusToLabel(r.status) })),
+	};
+}
+
+export function webLinkToDomain(dto: WebLinkDto): WebLink {
+	return {
+		id: dto.id,
+		url: dto.url,
+		title: dto.title ?? undefined,
+		addedBy: dto.created_by_name ?? undefined,
+		at: msRequired(dto.created_at),
 	};
 }
 
@@ -175,6 +189,9 @@ export function ticketDtoToDomain(dto: TicketDto): Ticket {
 		watcherIds: dto.watcher_ids ?? [],
 		mentionedIds: (dto.comments ?? []).flatMap((c) => c.mentions ?? []),
 		createdById: dto.reporter?.id ?? undefined,
+		parentId: dto.parent_id ?? undefined,
+		webLinks: (dto.web_links ?? []).map(webLinkToDomain),
+		clientView: dto.meta?.client_view ?? false,
 	};
 }
 
@@ -188,11 +205,11 @@ const ATTACHMENT_KIND: Record<string, Attachment['kind']> = {
 	image: 'image',
 	text: 'log',
 	document: 'pdf',
-	spreadsheet: 'pdf',
-	presentation: 'pdf',
-	video: 'other',
-	audio: 'other',
-	archive: 'other',
+	spreadsheet: 'sheet',
+	presentation: 'slides',
+	video: 'video',
+	audio: 'audio',
+	archive: 'archive',
 };
 
 /** Bytes as a person reads them. The server sends the number; this is the label. */
@@ -239,6 +256,10 @@ export function createTicketToPayload(input: {
 	dueAt?: number;
 	storyPoints?: number;
 	attachmentIds?: string[];
+	parentId?: string;
+	epicId?: string;
+	relatedKeys?: string[];
+	webLinks?: { url: string; title?: string }[];
 }): CreateTicketPayload {
 	return {
 		title: input.title,
@@ -255,5 +276,9 @@ export function createTicketToPayload(input: {
 		due_at: input.dueAt ? new Date(input.dueAt).toISOString() : undefined,
 		story_points: input.storyPoints,
 		attachment_ids: input.attachmentIds?.length ? input.attachmentIds : undefined,
+		parent_id: input.parentId || undefined,
+		epic_id: input.epicId || undefined,
+		related_keys: input.relatedKeys?.length ? input.relatedKeys : undefined,
+		web_links: input.webLinks?.length ? input.webLinks : undefined,
 	};
 }

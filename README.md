@@ -200,6 +200,21 @@ rewriting it.
 | Programmes (list + detail, activities, participants) | live | live |
 | Programme budget | live | — |
 | Expenses (list, log, submit, approve/reject/pay) | live | live |
+| Reports: monthly / quarterly / yearly, per project and per person | live | — |
+| Reminders and daily summary (Settings → Notifications, Team → member) | live | live |
+| Client portal: My team | live | live |
+
+**The UI follows the signed-in person's role** (`useWorkspaceRole`, read from
+`org.memberRole` on the session), but only to avoid offering what the API would
+refuse — the API enforces every rule itself. Members see Assign to me /
+Unassigned only; admins and the project lead can pick anyone. A **client** login
+gets its own menu (Tickets, Projects, Notifications, My team), a route guard in
+`app/router.tsx` (`clientRedirect`) that sends anything else to Tickets, and a
+read-only ticket view with no assignee, watchers, time or internal notes. The
+create-ticket dialog locks the project when opened from inside one
+(`lockProject`), and its Parent / Epic, related-ticket and comment `#KEY` pickers
+all read `GET /ticket-choices`, so they only ever offer tickets the person can
+see.
 
 Every screen is switched over **whole**, reads and writes together. A page that
 lists live rows but saves to the mock store looks like it works and silently

@@ -29,13 +29,24 @@ export interface TicketActions {
 	assign: (ticket: Ticket, assigneeId: string | undefined) => Promise<void>;
 	setPriority: (ticket: Ticket, priority: Ticket['priority']) => Promise<void>;
 	updateTicket: (ticket: Ticket, patch: { title?: string; description?: string }) => Promise<void>;
-	addComment: (ticket: Ticket, body: string, internal: boolean) => Promise<void>;
+	/**
+	 * Posts a comment. `extras` carries files already staged with
+	 * POST /uploads?purpose=comment_attachment, web links, and ticket keys it
+	 * refers to. Resolves true when the comment was stored.
+	 */
+	addComment: (ticket: Ticket, body: string, internal: boolean, extras?: CommentExtras) => Promise<boolean>;
 	setLabels: (ticket: Ticket, labels: string[]) => Promise<void>;
 	toggleWatch: (ticket: Ticket) => Promise<void>;
 	logTime: (ticket: Ticket, minutes: number) => Promise<void>;
 	deleteTicket: (ticket: Ticket) => Promise<void>;
 	/** Escape hatch for properties with no dedicated action (due date, points). */
 	patchFields: (ticket: Ticket, fields: Record<string, unknown>) => Promise<void>;
+}
+
+export interface CommentExtras {
+	attachmentIds?: string[];
+	webLinks?: { url: string; title?: string }[];
+	refKeys?: string[];
 }
 
 /** Reports a version clash in the one way that is actually useful. */
@@ -115,6 +126,7 @@ export function useTicketActions(orgSlugArg?: string): TicketActions {
 			},
 			async addComment(ticket, body, internal) {
 				db.addComment(ticket.key, { body, internal }, actor);
+				return true;
 			},
 			async setLabels(ticket, labels) {
 				for (const label of labels) if (!ticket.labels.includes(label)) db.addLabel(ticket.key, label, actor);
@@ -178,15 +190,23 @@ export function useTicketActions(orgSlugArg?: string): TicketActions {
 			}
 		},
 
-		async addComment(ticket, body, internal) {
+		async addComment(ticket, body, internal, extras) {
 			try {
 				await api.post<TicketDto>(`/orgs/${orgSlug}/tickets/${ticket.key}/comments`, {
-					json: { body, internal },
+					json: {
+						body,
+						internal,
+						attachment_ids: extras?.attachmentIds?.length ? extras.attachmentIds : undefined,
+						web_links: extras?.webLinks?.length ? extras.webLinks : undefined,
+						ref_keys: extras?.refKeys?.length ? extras.refKeys : undefined,
+					},
 					idempotencyKey: crypto.randomUUID(),
 				});
 				invalidate(ticket.key);
+				return true;
 			} catch (err) {
 				handleWriteError(err, 'Could not post that comment.');
+				return false;
 			}
 		},
 

@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/api';
+import { isLiveApi } from '@/shared/lib/live-api';
 import { Link } from '@tanstack/react-router';
 import { Plus, Trash2, UserPlus, Zap } from 'lucide-react';
 import { Avatar, Button, Dialog, Input, Pill, Select, Switch } from '@/shared/ui';
@@ -17,6 +20,26 @@ import { uid } from './model';
 
 const roleHelp: Record<ProjectRole, string> = { Admin: 'Edits workflow, fields and settings', Member: 'Creates, edits and moves issues', Viewer: 'Read-only' };
 
+// Live roles are the server's project roles: the lead assigns work and sets
+// priorities in the project; clients are always clients.
+type LiveRole = 'lead' | 'contributor' | 'viewer' | 'client';
+const liveRoleLabel: Record<LiveRole, string> = { lead: 'Lead', contributor: 'Contributor', viewer: 'Viewer', client: 'Client' };
+const liveRoleHelp: Record<LiveRole, string> = {
+	lead: 'Assigns tickets to anyone and sets client priorities',
+	contributor: 'Creates tickets and works on them',
+	viewer: 'Read-only',
+	client: 'Raises tickets; never sees who works them',
+};
+
+function useLiveProjectRoles(orgSlug: string, projectKey: string) {
+	return useQuery({
+		queryKey: ['org', orgSlug, `/projects/${projectKey}/members`],
+		queryFn: async ({ signal }) =>
+			(await api.get<{ data: { user_id: string; role: LiveRole; org_role: string | null }[] }>(`/orgs/${orgSlug}/projects/${projectKey}/members`, { signal })).data,
+		enabled: isLiveApi(),
+	});
+}
+
 export function MembersSection({ project, orgSlug }: { project: Project; orgSlug: string }) {
 	const settings = useProjectSettings(project);
 	const saveSettings = useSaveProjectSettings(project);
@@ -25,6 +48,15 @@ export function MembersSection({ project, orgSlug }: { project: Project; orgSlug
 	const { tickets } = useProjectTickets(orgSlug, project.key);
 	const [adding, setAdding] = useState(false);
 	const [q, setQ] = useState('');
+	const live = isLiveApi();
+	const liveRoles = useLiveProjectRoles(orgSlug, project.key);
+	const liveRoleOf = (id: string): LiveRole => liveRoles.data?.find((r) => r.user_id === id)?.role ?? (id === project.leadId ? 'lead' : 'contributor');
+	const setLiveRole = async (m: TeamMember, role: 'lead' | 'contributor' | 'viewer') => {
+		if (await actions.setMemberRole(project, m.id, role)) {
+			void liveRoles.refetch();
+			toast(role === 'lead' ? `${m.name} now leads ${project.key}` : `${m.name} is now a ${liveRoleLabel[role].toLowerCase()}`, { tone: 'success' });
+		}
+	};
 	const members = project.memberIds.map((id) => memberById(id)).filter((m): m is TeamMember => !!m);
 	const roleOf = (id: string): ProjectRole => (id === project.leadId ? 'Admin' : settings.roles[id] ?? 'Member');
 	const openCount = (id: string) => tickets.filter((t) => t.projectKey === project.key && t.assigneeId === id && statusCategory[t.status] !== 'done').length;
@@ -54,8 +86,19 @@ export function MembersSection({ project, orgSlug }: { project: Project; orgSlug
 								<td className="py-2.5 pe-3"><div className="flex items-center gap-2.5"><Avatar name={m.name} tint={m.tint} src={m.avatarUrl} /><div className="min-w-0"><b className="block truncate">{m.name}{m.id === project.leadId ? <Pill tone="teal" className="ms-2">Lead</Pill> : null}</b><span className="text-xs text-t2">{m.email}</span></div></div></td>
 								<td className="px-3 py-2.5 text-t2">{m.team}</td>
 								<td className="px-3 py-2.5">
+									{live ? (
+										<>
+											<Select value={liveRoleOf(m.id)} onChange={(e) => void setLiveRole(m, e.target.value as 'lead' | 'contributor' | 'viewer')} disabled={liveRoleOf(m.id) === 'client'} className="h-8 w-[130px] text-xs" aria-label={`Role for ${m.name}`}>
+												{liveRoleOf(m.id) === 'client' ? <option value="client">Client</option> : (['lead', 'contributor', 'viewer'] as const).map((r) => <option key={r} value={r}>{liveRoleLabel[r]}</option>)}
+											</Select>
+											<div className="mt-0.5 text-[11px] text-t3">{liveRoleHelp[liveRoleOf(m.id)]}</div>
+										</>
+									) : (
+									<>
 									<Select value={roleOf(m.id)} onChange={(e) => setRole(m, e.target.value as ProjectRole)} disabled={m.id === project.leadId} className="h-8 w-[120px] text-xs" aria-label={`Role for ${m.name}`}>{(['Admin', 'Member', 'Viewer'] as ProjectRole[]).map((r) => <option key={r}>{r}</option>)}</Select>
 									<div className="mt-0.5 text-[11px] text-t3">{roleHelp[roleOf(m.id)]}</div>
+									</>
+									)}
 								</td>
 								<td className="tabular px-3 py-2.5 text-right">{openCount(m.id)}</td>
 								<td className="py-2.5"><Button variant="ghost" size="sm" iconOnly disabled={m.id === project.leadId} onClick={() => void remove(m)} aria-label={`Remove ${m.name}`}><Trash2 size={14} /></Button></td>

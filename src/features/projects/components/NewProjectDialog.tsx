@@ -7,7 +7,8 @@ import { useDb } from '@/mocks/db';
 import { toast } from '@/shared/lib/toast-store';
 import { useActor } from '@/features/tickets/hooks/useActor';
 import { useAuthStore } from '@/shared/lib/auth-store';
-import { useMembers } from '@/api/resources';
+import { useClients, useMembers } from '@/api/resources';
+import { isLiveApi } from '@/shared/lib/live-api';
 import { useProjectList } from '../hooks/useProjectList';
 import { useProjectActions } from '../hooks/useProjectActions';
 
@@ -21,9 +22,13 @@ export function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; 
 	// who is not one, so the picker and the server agree.
 	const liveMembers = useMembers(org.slug);
 	const mockMembers = useDb((s) => s.members);
+	const clients = useClients(org.slug);
 	const members = (
 		liveMembers.data
-			? liveMembers.data.map((m) => ({ id: m.id, name: m.name, role: m.role, status: 'Active' as const }))
+			? liveMembers.data
+					// A client can be on a project, never lead it.
+					.filter((m) => m.role !== 'client' && m.status !== 'deactivated')
+					.map((m) => ({ id: m.id, name: m.name, role: m.role, status: 'Active' as const }))
 			: mockMembers.filter((m) => m.status === 'Active' && m.id !== 'u_amr')
 	);
 
@@ -38,9 +43,10 @@ export function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; 
 		kind: z.enum(['service', 'software']),
 		leadId: z.string().min(1, 'Choose a lead'),
 		description: z.string().trim().max(160).optional(),
+		clientId: z.string().optional(),
 	});
 	type V = z.infer<typeof schema>;
-	const form = useForm<V>({ resolver: zodResolver(schema), defaultValues: { name: '', key: '', kind: 'software', leadId: actor.id, description: '' } });
+	const form = useForm<V>({ resolver: zodResolver(schema), defaultValues: { name: '', key: '', kind: 'software', leadId: actor.id, description: '', clientId: '' } });
 	const kind = useWatch({ control: form.control, name: 'kind' });
 
 	const submit = form.handleSubmit(async (v) => {
@@ -52,6 +58,7 @@ export function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; 
 			description: v.description ?? '',
 			// The lead is always a member; the server adds the creator too.
 			memberIds: [v.leadId],
+			clientId: v.clientId || undefined,
 		});
 
 		if (!created) return form.setError('key', { message: 'Could not create that project' });
@@ -115,6 +122,18 @@ export function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; 
 						))}
 					</div>
 				</fieldset>
+				{isLiveApi() ? (
+					<Field label="Client" hint="optional · their client logins can see this project and raise tickets in it">
+						{(id) => (
+							<Select id={id} {...form.register('clientId')}>
+								<option value="">{clients.isPending ? 'Loading clients…' : 'Internal project (no client)'}</option>
+								{(clients.data ?? []).map((c) => (
+									<option key={c.id} value={c.id}>{c.name}</option>
+								))}
+							</Select>
+						)}
+					</Field>
+				) : null}
 				<Field label="Description">{(id) => <Textarea id={id} rows={2} placeholder="One line about what this project delivers" {...form.register('description')} />}</Field>
 			</form>
 		</Dialog>

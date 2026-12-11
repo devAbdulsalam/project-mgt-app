@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Check, Circle, CheckCircle2, Plus, X, Paperclip, Image as ImageIcon, FileText, File, Send, Lock, MessageSquare, Mail, ChevronDown, Timer } from 'lucide-react';
+import { Check, Circle, CheckCircle2, Plus, X, Paperclip, Send, Lock, MessageSquare, Mail, ChevronDown, Timer, Link2, Hash } from 'lucide-react';
 import { Avatar, Button, LabelChip, Menu, ProgressBar, SectionLabel, StatusPill, Textarea, TypeDot, PriorityPill, Input } from '@/shared/ui';
 import { priorityLabel } from '@/shared/ui/meta';
 import { typeMeta } from '@/shared/ui/meta';
@@ -19,6 +19,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ticketKeys } from '../api/queryKeys';
 import { useAuthStore } from '@/shared/lib/auth-store';
 import { SlaCountdown } from './TicketBits';
+import { FileTile, LinkCollector, LinkTile, TicketRefChip } from './AttachmentBits';
+import { referencedKeys } from './attachments';
+import { TicketPicker } from './TicketPicker';
+import { api } from '@/api';
+import { useWorkspaceRole } from '@/shared/lib/workspace-role';
+import { useProjectList } from '@/features/projects/hooks/useProjectList';
+import { useTeamMembers } from '@/features/team/hooks/useTeam';
 
 // ---------- Description ----------
 
@@ -57,7 +64,7 @@ export function DescriptionBlock({ ticket }: { ticket: Ticket }) {
 		<section>
 			<SectionLabel
 				action={
-					!editing ? (
+					!editing && !ticket.clientView ? (
 						<button
 							type="button"
 							className="text-xs text-brand-600 hover:underline"
@@ -107,6 +114,17 @@ export function LabelsEditor({ ticket, compact }: { ticket: Ticket; compact?: bo
 	const actions = useTicketActions();
 	const [adding, setAdding] = useState(false);
 	const [value, setValue] = useState('');
+	if (ticket.clientView) {
+		return ticket.labels.length ? (
+			<div className="flex flex-wrap items-center gap-1.5">
+				{ticket.labels.map((l) => (
+					<LabelChip key={l}>{l}</LabelChip>
+				))}
+			</div>
+		) : (
+			<span className="text-t3">None</span>
+		);
+	}
 	return (
 		<div className="flex flex-wrap items-center gap-1.5">
 			{ticket.labels.map((l) => (
@@ -284,7 +302,27 @@ export function LinkedIssues({ ticket, orgSlug }: { ticket: Ticket; orgSlug: str
 
 // ---------- Comments ----------
 
+/** A comment body with @mentions bolded and #KEY references turned into links. */
+function CommentBody({ text, org, onDark }: { text: string; org: string; onDark: boolean }) {
+	return (
+		<>
+			{text.split(/(@[A-Z][a-z]+|#[A-Za-z][A-Za-z0-9]{0,9}-\d+\b)/g).map((part, i) => {
+				if (part.startsWith('@')) return <b key={i} className={onDark ? 'text-brand-100' : 'text-brand-600'}>{part}</b>;
+				if (/^#[A-Za-z][A-Za-z0-9]{0,9}-\d+$/.test(part)) {
+					return (
+						<Link key={i} to="/$org/tickets/$key" params={{ org, key: part.slice(1).toUpperCase() }} search={{}} className={cn('font-mono underline', onDark ? 'text-brand-100' : 'text-brand-600')}>
+							{part}
+						</Link>
+					);
+				}
+				return part;
+			})}
+		</>
+	);
+}
+
 export function CommentList({ ticket, now, filter }: { ticket: Ticket; now: number; filter?: 'all' | 'internal' | 'client' }) {
+	const org = useAuthStore((s) => s.org?.slug) ?? '';
 	const list = ticket.comments.filter((c) => (filter === 'internal' ? c.internal : filter === 'client' ? !c.internal : true));
 	if (list.length === 0) return <p className="py-6 text-center text-[13px] text-t3">No comments yet.</p>;
 	return (
@@ -312,8 +350,29 @@ export function CommentList({ ticket, now, filter }: { ticket: Ticket; now: numb
 									c.internal ? 'border border-dashed border-warning bg-warning-bg/60 text-t1' : c.fromClient ? 'bg-muted text-t1' : c.channel ? 'bg-brand-900 text-white' : 'bg-muted text-t1',
 								)}
 							>
-								{c.body.split(/(@[A-Z][a-z]+)/g).map((part, i) => (part.startsWith('@') ? <b key={i} className={c.channel && !c.fromClient && !c.internal ? 'text-brand-100' : 'text-brand-600'}>{part}</b> : part))}
+								<CommentBody text={c.body} org={org} onDark={Boolean(c.channel && !c.fromClient && !c.internal)} />
 							</div>
+							{c.attachments?.length || c.webLinks?.length ? (
+								<ul className="mt-2 grid gap-1.5 text-left sm:grid-cols-2">
+									{(c.attachments ?? []).map((f) => (
+										<li key={f.id}>
+											<FileTile file={f} compact />
+										</li>
+									))}
+									{(c.webLinks ?? []).map((l) => (
+										<li key={l.id}>
+											<LinkTile link={l} />
+										</li>
+									))}
+								</ul>
+							) : null}
+							{c.refs?.length ? (
+								<div className={cn('mt-1.5 flex flex-wrap gap-1.5', !c.fromClient && !c.internal && c.channel ? 'justify-end' : '')}>
+									{c.refs.map((r) => (
+										<TicketRefChip key={r.key} org={org} refKey={r.key} title={r.title} status={r.status} />
+									))}
+								</div>
+							) : null}
 						</div>
 					</li>
 				);
@@ -324,47 +383,167 @@ export function CommentList({ ticket, now, filter }: { ticket: Ticket; now: numb
 
 export function CommentComposer({ ticket, defaultMode }: { ticket: Ticket; defaultMode?: 'client' | 'internal' }) {
 	const actions = useTicketActions();
-	const client = clientById(ticket.clientId);
-	const [mode, setMode] = useState<'client' | 'internal'>(defaultMode ?? (client ? 'client' : 'internal'));
+	const live = isLiveApi();
+	const client = clientById(ticket.clientId) ?? (ticket.clientId || ticket.reporter.isClient ? { id: ticket.clientId } : undefined);
+	// A client's own composer: everything they write is a reply to the team.
+	const portal = Boolean(ticket.clientView);
+	const [mode, setMode] = useState<'client' | 'internal'>(portal ? 'client' : (defaultMode ?? (client ? 'client' : 'internal')));
 	const [body, setBody] = useState('');
+	const [sending, setSending] = useState(false);
+	const [showLinks, setShowLinks] = useState(false);
+	const [links, setLinks] = useState<{ url: string; title?: string }[]>([]);
+	const [refs, setRefs] = useState<{ key: string; title: string }[]>([]);
+	const uploads = useAttachmentUploads('comment_attachment');
 	const channel = ticket.channel === 'internal' ? undefined : ticket.channel;
-	const submit = () => {
-		if (!body.trim()) return;
-		void actions.addComment(ticket, body, mode === 'internal');
+
+	const typedRefs = referencedKeys(body);
+	const canSend = Boolean(body.trim()) && !uploads.uploading && !sending;
+
+	const submit = async () => {
+		if (!canSend) return;
+		setSending(true);
+		const ok = await actions.addComment(ticket, body, mode === 'internal', {
+			attachmentIds: uploads.attachmentIds,
+			webLinks: links,
+			refKeys: refs.map((r) => r.key),
+		});
+		setSending(false);
+		if (!ok) return;
 		setBody('');
+		setLinks([]);
+		setRefs([]);
+		setShowLinks(false);
+		uploads.reset();
 		toast(mode === 'internal' ? 'Internal note added' : `Reply sent${channel ? ` via ${channel === 'whatsapp' ? 'WhatsApp' : channel}` : ''}`, { tone: 'success' });
 	};
+
 	return (
 		<div className="rounded-[10px] border border-border bg-white">
 			<div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5 text-xs">
-				{client ? (
+				{client || portal ? (
 					<button type="button" onClick={() => setMode('client')} className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1', mode === 'client' ? 'bg-success-bg font-semibold text-success-fg' : 'text-t2 hover:bg-muted')} aria-pressed={mode === 'client'}>
 						{channel === 'whatsapp' ? <MessageSquare size={12} /> : <Mail size={12} />}
-						Reply {channel === 'whatsapp' ? 'on WhatsApp' : channel === 'email' ? 'by email' : 'to client'}
+						{portal ? 'Reply to the team' : `Reply ${channel === 'whatsapp' ? 'on WhatsApp' : channel === 'email' ? 'by email' : 'to client'}`}
 					</button>
 				) : null}
-				<button type="button" onClick={() => setMode('internal')} className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1', mode === 'internal' ? 'bg-warning-bg font-semibold text-warning-fg' : 'text-t2 hover:bg-muted')} aria-pressed={mode === 'internal'}>
-					<Lock size={12} /> {client ? 'Internal note' : 'Comment'}
-				</button>
-				<span className="ms-auto hidden text-t3 sm:inline">@mention a teammate · ⌘↵ to send</span>
+				{portal ? null : (
+					<button type="button" onClick={() => setMode('internal')} className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1', mode === 'internal' ? 'bg-warning-bg font-semibold text-warning-fg' : 'text-t2 hover:bg-muted')} aria-pressed={mode === 'internal'}>
+						<Lock size={12} /> {client ? 'Internal note' : 'Comment'}
+					</button>
+				)}
+				<span className="ms-auto hidden text-t3 sm:inline">{portal ? '#KEY to reference a ticket' : '@mention · #KEY to reference'} · ⌘↵ to send</span>
 			</div>
 			<textarea
 				value={body}
 				onChange={(e) => setBody(e.target.value)}
 				onKeyDown={(e) => {
-					if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submit();
+					if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void submit();
+				}}
+				onPaste={(e) => {
+					// A pasted screenshot is the commonest attachment there is.
+					if (!live) return;
+					const files = [...e.clipboardData.files];
+					if (files.length) {
+						e.preventDefault();
+						uploads.add(files);
+					}
+				}}
+				onDragOver={(e) => live && e.preventDefault()}
+				onDrop={(e) => {
+					if (!live || !e.dataTransfer.files.length) return;
+					e.preventDefault();
+					uploads.add(e.dataTransfer.files);
 				}}
 				rows={3}
-				placeholder={mode === 'client' ? `Type a reply… client sees this${channel === 'whatsapp' ? ' in WhatsApp' : ''}` : 'Add an internal note… not visible to the client'}
+				placeholder={
+					portal
+						? 'Write to the team working on this…'
+						: mode === 'client'
+							? `Type a reply… client sees this${channel === 'whatsapp' ? ' in WhatsApp' : ''}`
+							: 'Add an internal note… not visible to the client'
+				}
 				className="block w-full resize-none bg-transparent px-3.5 py-2.5 text-[13px] outline-none placeholder:text-t3"
 				aria-label="Comment"
 			/>
-			<div className="flex items-center gap-2 px-2 pb-2">
-				<button type="button" className="grid size-8 place-items-center rounded-sm text-t2 hover:bg-muted" aria-label="Attach file" onClick={() => toast('Attachments are not available in the demo')}>
-					<Paperclip size={15} />
-				</button>
-				<Button variant="primary" size="sm" className="ms-auto" onClick={submit} disabled={!body.trim()}>
-					{mode === 'internal' ? 'Add note' : 'Send'} <Send size={13} aria-hidden />
+
+			{uploads.items.length ? (
+				<ul className="flex flex-wrap gap-1.5 px-3 pb-2">
+					{uploads.items.map((item) => (
+						<li key={item.localId} className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px]', item.status === 'error' ? 'border-danger-fg/30 bg-danger-bg text-danger-fg' : 'border-border')}>
+							<Paperclip size={11} aria-hidden />
+							<span className="max-w-[160px] truncate">{item.name}</span>
+							<span className="text-t3">
+								{item.status === 'uploading' ? `${Math.round(item.progress * 100)}%` : item.status === 'error' ? (item.error ?? 'Failed') : item.size}
+							</span>
+							<button type="button" onClick={() => uploads.remove(item.localId)} aria-label={`Remove ${item.name}`} className="text-t3 hover:text-t1">
+								<X size={11} />
+							</button>
+						</li>
+					))}
+				</ul>
+			) : null}
+
+			{refs.length || typedRefs.length ? (
+				<div className="flex flex-wrap items-center gap-1.5 px-3 pb-2 text-[12px] text-t2">
+					<span>References:</span>
+					{typedRefs.map((k) => (
+						<span key={k} className="rounded-full border border-border px-2 py-0.5 font-mono">{k}</span>
+					))}
+					{refs.map((r) => (
+						<span key={r.key} className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5">
+							<span className="font-mono">{r.key}</span>
+							<button type="button" aria-label={`Remove ${r.key}`} className="text-t3 hover:text-t1" onClick={() => setRefs(refs.filter((x) => x.key !== r.key))}>
+								<X size={10} />
+							</button>
+						</span>
+					))}
+				</div>
+			) : null}
+
+			{showLinks ? (
+				<div className="border-t border-border px-3 py-2.5">
+					<LinkCollector links={links} onChange={setLinks} max={10} />
+				</div>
+			) : null}
+
+			<div className="flex items-center gap-1 px-2 pb-2">
+				{live ? (
+					<>
+						<label className="grid size-8 cursor-pointer place-items-center rounded-sm text-t2 hover:bg-muted" title={`Attach files · up to ${uploads.policy.maxFiles}`}>
+							<Paperclip size={15} aria-hidden />
+							<span className="sr-only">Attach files</span>
+							<input
+								type="file"
+								multiple
+								className="sr-only"
+								accept={uploads.policy.extensions.map((e) => `.${e}`).join(',')}
+								onChange={(e) => {
+									if (e.target.files) uploads.add(e.target.files);
+									e.target.value = '';
+								}}
+							/>
+						</label>
+						<button type="button" className={cn('grid size-8 place-items-center rounded-sm text-t2 hover:bg-muted', showLinks || links.length ? 'bg-muted text-t1' : '')} aria-label="Add a link" aria-pressed={showLinks} onClick={() => setShowLinks((v) => !v)}>
+							<Link2 size={15} />
+						</button>
+						<TicketPicker
+							projectKey={ticket.projectKey}
+							exclude={[ticket.key, ...refs.map((r) => r.key)]}
+							onPick={(t) => setRefs((current) => (current.some((r) => r.key === t.key) ? current : [...current, { key: t.key, title: t.title }]))}
+							trigger={({ toggle, buttonProps }) => (
+								<button type="button" className="grid size-8 place-items-center rounded-sm text-t2 hover:bg-muted" aria-label="Reference a ticket" onClick={toggle} {...buttonProps}>
+									<Hash size={15} />
+								</button>
+							)}
+						/>
+					</>
+				) : (
+					<button type="button" className="grid size-8 place-items-center rounded-sm text-t2 hover:bg-muted" aria-label="Attach file" onClick={() => toast('Attachments are not available in the demo')}>
+						<Paperclip size={15} />
+					</button>
+				)}
+				<Button variant="primary" size="sm" className="ms-auto" onClick={() => void submit()} disabled={!canSend} loading={sending}>
+					{uploads.uploading ? 'Uploading…' : mode === 'internal' ? 'Add note' : 'Send'} <Send size={13} aria-hidden />
 				</Button>
 			</div>
 		</div>
@@ -481,65 +660,91 @@ function AttachmentUploader({ ticket }: { ticket: Ticket }) {
 	);
 }
 
+/** Adds web links to a ticket that already exists. */
+function WebLinkAdder({ ticket }: { ticket: Ticket }) {
+	const org = useAuthStore((st) => st.org?.slug) ?? '';
+	const queryClient = useQueryClient();
+	const [links, setLinks] = useState<{ url: string; title?: string }[]>([]);
+	const [saving, setSaving] = useState(false);
+
+	const save = async () => {
+		if (!links.length) return;
+		setSaving(true);
+		try {
+			await api.post(`/orgs/${org}/tickets/${ticket.key}/web-links`, { json: { links }, idempotencyKey: crypto.randomUUID() });
+			setLinks([]);
+			await queryClient.invalidateQueries({ queryKey: ticketKeys.detail(ticket.key) });
+			toast(`${links.length} link${links.length === 1 ? '' : 's'} added`, { tone: 'success' });
+		} catch (err) {
+			toast(err instanceof Error ? err.message : 'Could not add those links.', { tone: 'danger' });
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	return (
+		<div className="mt-3 rounded-[10px] border border-dashed border-border p-3">
+			<p className="mb-2 flex items-center gap-2 text-[13px] text-t2">
+				<Link2 size={14} aria-hidden /> Add links
+			</p>
+			<LinkCollector links={links} onChange={setLinks} />
+			{links.length ? (
+				<Button className="mt-2" onClick={() => void save()} loading={saving}>
+					Save {links.length} link{links.length === 1 ? '' : 's'}
+				</Button>
+			) : null}
+		</div>
+	);
+}
+
 export function AttachmentList({ ticket }: { ticket: Ticket }) {
 	// Uploading is only wired to the API; against the mock store the list stays
-	// read-only rather than pretending a file was stored.
-	const canUpload = isLiveApi();
+	// read-only rather than pretending a file was stored. Clients add files and
+	// links through their replies, not the ticket's own list.
+	const canUpload = isLiveApi() && !ticket.clientView;
+	const links = ticket.webLinks ?? [];
+	const commentFiles = ticket.comments.flatMap((c) => c.attachments ?? []);
 
-	if (ticket.attachments.length === 0) {
-		return (
-			<>
-				<p className="py-6 text-center text-[13px] text-t3">No attachments.</p>
-				{canUpload && <AttachmentUploader ticket={ticket} />}
-			</>
-		);
-	}
-
-	const icon = { image: ImageIcon, log: FileText, pdf: FileText, other: File };
 	return (
 		<>
-			<ul className="grid gap-2 sm:grid-cols-2">
-			{ticket.attachments.map((f) => {
-				const Icon = icon[f.kind];
-				// A file the scanner flagged is listed but not offered: the link is
-				// what makes it dangerous, and the row is what makes it accountable.
-				const infected = f.scanStatus === 'infected';
-				const body = (
-					<>
-						<span className="grid size-8 place-items-center rounded-sm bg-muted text-t2">
-							<Icon size={15} />
-						</span>
-						<span className="min-w-0 flex-1">
-							<span className="block truncate">{f.name}</span>
-							<span className="text-xs text-t3">{infected ? 'Blocked by the virus scanner' : f.size}</span>
-						</span>
-					</>
-				);
-
-				const shell = 'flex items-center gap-2.5 rounded-sm border px-3 py-2 text-[13px]';
-
-				return (
-					<li key={f.id}>
-						{f.url && !infected ? (
-							// Opened in a new tab rather than fetched: the link is signed and
-							// short-lived, and the API decides inline vs download.
-							<a
-								href={f.url}
-								target="_blank"
-								rel="noreferrer"
-								className={cn(shell, 'border-border hover:border-border-strong hover:bg-muted/50')}
-								title={`Open ${f.name}`}
-							>
-								{body}
-							</a>
-						) : (
-							<span className={cn(shell, infected ? 'border-danger-fg/30 bg-danger-bg' : 'border-border')}>{body}</span>
-						)}
-					</li>
-				);
-			})}
-			</ul>
+			{ticket.attachments.length === 0 && links.length === 0 && commentFiles.length === 0 ? (
+				<p className="py-6 text-center text-[13px] text-t3">No attachments or links.</p>
+			) : null}
+			{ticket.attachments.length ? (
+				<ul className="grid gap-2 sm:grid-cols-2">
+					{ticket.attachments.map((f) => (
+						<li key={f.id}>
+							<FileTile file={f} />
+						</li>
+					))}
+				</ul>
+			) : null}
+			{links.length ? (
+				<>
+					<SectionLabel className="mt-4">Links</SectionLabel>
+					<ul className="mt-2 grid gap-2 sm:grid-cols-2">
+						{links.map((l) => (
+							<li key={l.id}>
+								<LinkTile link={l} />
+							</li>
+						))}
+					</ul>
+				</>
+			) : null}
+			{commentFiles.length ? (
+				<>
+					<SectionLabel className="mt-4">In comments</SectionLabel>
+					<ul className="mt-2 grid gap-2 sm:grid-cols-2">
+						{commentFiles.map((f) => (
+							<li key={f.id}>
+								<FileTile file={f} compact />
+							</li>
+						))}
+					</ul>
+				</>
+			) : null}
 			{canUpload && <AttachmentUploader ticket={ticket} />}
+			{canUpload && <WebLinkAdder ticket={ticket} />}
 		</>
 	);
 }
@@ -558,6 +763,20 @@ function Prop({ label, children }: { label: string; children: ReactNode }) {
 export function AssigneeMenu({ ticket, children }: { ticket: Ticket; children: (props: { toggle: () => void; buttonProps: Record<string, unknown> }) => ReactNode }) {
 	const actor = useActor();
 	const actions = useTicketActions();
+	const live = isLiveApi();
+	const who = useWorkspaceRole();
+	const orgSlug = useAuthStore((s) => s.org?.slug ?? '');
+	const { projects } = useProjectList(orgSlug);
+	const members = useTeamMembers();
+	// Admins and the project's lead hand work to anyone; everyone else can take
+	// a ticket or let it go. Client logins are never assignees.
+	const lead = projects.find((p) => p.key === ticket.projectKey)?.leadId;
+	const canAssignAnyone = !live || who.isAdmin || lead === who.userId;
+	const others = canAssignAnyone
+		? (live ? members : team)
+				.filter((m) => m.id !== actor.id && m.id !== 'u_amr' && m.accessRole !== 'client' && m.status !== 'Deactivated' && m.status !== 'Invited')
+				.map((m) => ({ key: m.id, label: m.name, hint: live ? undefined : m.role, selected: ticket.assigneeId === m.id, onSelect: () => void actions.assign(ticket, m.id) }))
+		: [];
 	return (
 		<Menu
 			width="w-60"
@@ -565,7 +784,7 @@ export function AssigneeMenu({ ticket, children }: { ticket: Ticket; children: (
 			items={[
 				{ key: 'me', label: 'Assign to me', selected: ticket.assigneeId === actor.id, onSelect: () => void actions.assign(ticket, actor.id) },
 				{ key: 'none', label: 'Unassigned', selected: !ticket.assigneeId, onSelect: () => void actions.assign(ticket, undefined) },
-				...team.filter((m) => m.id !== actor.id && m.id !== 'u_amr').map((m) => ({ key: m.id, label: m.name, hint: m.role, selected: ticket.assigneeId === m.id, onSelect: () => void actions.assign(ticket, m.id) })),
+				...others,
 			]}
 		/>
 	);
@@ -573,6 +792,8 @@ export function AssigneeMenu({ ticket, children }: { ticket: Ticket; children: (
 
 export function PriorityMenu({ ticket }: { ticket: Ticket }) {
 	const actions = useTicketActions();
+	// Clients see the priority; the team (a lead or an admin) sets it.
+	if (ticket.clientView) return <PriorityPill priority={ticket.priority} long />;
 	return (
 		<Menu
 			width="w-44"
@@ -593,9 +814,10 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 	const client = clientById(ticket.clientId);
 	const epic = epicById(ticket.epicId);
 	const project = useDb((s) => s.projects.find((p) => p.key === ticket.projectKey));
+	const portal = Boolean(ticket.clientView);
 
 	const rows: ReactNode[] = [
-		<Prop key="assignee" label="Assignee">
+		portal ? null : <Prop key="assignee" label="Assignee">
 			<AssigneeMenu ticket={ticket}>
 				{({ toggle, buttonProps }) => (
 					<button type="button" onClick={toggle} className="inline-flex items-center gap-2 rounded-sm hover:underline" {...buttonProps}>
@@ -654,7 +876,11 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 				</span>
 			</Prop>
 		) : null,
-		<Prop key="due" label="Due">
+		portal ? (
+			<Prop key="due" label="Due">
+				{ticket.dueAt ? formatDateTime(ticket.dueAt) : <span className="text-t3">Not set</span>}
+			</Prop>
+		) : <Prop key="due" label="Due">
 			<input
 				type="date"
 				value={toDateInputValue(ticket.dueAt)}
@@ -663,12 +889,12 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 				aria-label="Due date"
 			/>
 		</Prop>,
-		ticket.sprint || project?.kind === 'software' ? (
+		!portal && (ticket.sprint || project?.kind === 'software') ? (
 			<Prop key="sprint" label="Sprint">
 				{ticket.sprint ?? <span className="text-t3">None</span>}
 			</Prop>
 		) : null,
-		project?.kind === 'software' ? (
+		!portal && project?.kind === 'software' ? (
 			<Prop key="points" label="Story points">
 				<input
 					type="number"
@@ -680,7 +906,7 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 				/>
 			</Prop>
 		) : null,
-		<Prop key="time" label="Time logged">
+		portal ? null : <Prop key="time" label="Time logged">
 			<span className="tabular">{formatMinutes(ticket.timeLoggedMin)}</span>
 			{ticket.timeEstimateMin ? <span className="text-t3"> / {formatMinutes(ticket.timeEstimateMin)}</span> : null}
 			<Menu
@@ -738,6 +964,13 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 
 export function StatusMenu({ ticket, dark }: { ticket: Ticket; dark?: boolean }) {
 	const actions = useTicketActions();
+	if (ticket.clientView) {
+		return (
+			<span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-info-bg px-3 text-[13px] font-semibold text-info-fg">
+				<span className="size-1.5 rounded-full bg-current" aria-hidden /> {ticket.status}
+			</span>
+		);
+	}
 	return (
 		<Menu
 			width="w-52"

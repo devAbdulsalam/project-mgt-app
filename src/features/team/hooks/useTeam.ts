@@ -23,11 +23,12 @@ export const accessRoles: readonly { id: AccessRole; label: string }[] = [
 	{ id: 'admin', label: 'Admin' },
 	{ id: 'member', label: 'Member' },
 	{ id: 'viewer', label: 'Viewer' },
+	{ id: 'client', label: 'Client' },
 ];
 
 export const accessRoleLabel = (role: string | undefined) => accessRoles.find((r) => r.id === role)?.label ?? role ?? '';
 
-const RANK: Record<AccessRole, number> = { viewer: 0, member: 1, admin: 2, owner: 3 };
+const RANK: Record<AccessRole, number> = { client: 0, viewer: 0, member: 1, admin: 2, owner: 3 };
 
 /** The people in the workspace, in the app's `TeamMember` shape. */
 export function useTeamMembers(): TeamMember[] {
@@ -78,13 +79,15 @@ export interface InviteRow {
 	email: string;
 	name?: string;
 	role: AccessRole;
+	/** Required when role is client: the company they log in for. */
+	clientId?: string;
 }
 
 export interface TeamActions {
 	/** Live only. Resolves to the rows the server refused, with why. */
 	inviteLive: (rows: InviteRow[]) => Promise<{ email: string; message: string }[]>;
 	setStatus: (member: TeamMember, status: 'Active' | 'Deactivated') => Promise<boolean>;
-	setRole: (member: TeamMember, role: AccessRole) => Promise<boolean>;
+	setRole: (member: TeamMember, role: AccessRole, clientId?: string) => Promise<boolean>;
 	resendInvite: (member: TeamMember) => Promise<void>;
 	resetPassword: (member: TeamMember) => Promise<void>;
 }
@@ -104,7 +107,7 @@ export function useTeamActions(orgSlug: string): TeamActions {
 			const refused: { email: string; message: string }[] = [];
 			for (const row of rows) {
 				try {
-					await api.post(`/orgs/${orgSlug}/members`, { json: { email: row.email, name: row.name || undefined, role: row.role } });
+					await api.post(`/orgs/${orgSlug}/members`, { json: { email: row.email, name: row.name || undefined, role: row.role, client_id: row.role === 'client' ? row.clientId : undefined } });
 				} catch (err) {
 					const fieldMessage = err instanceof ApiError ? Object.values(err.fieldErrors)[0]?.[0] : undefined;
 					refused.push({ email: row.email, message: fieldMessage ?? messageOf(err, 'Could not send that invitation.') });
@@ -129,9 +132,9 @@ export function useTeamActions(orgSlug: string): TeamActions {
 			}
 		},
 
-		async setRole(member, role) {
+		async setRole(member, role, clientId) {
 			try {
-				await api.patch(`/orgs/${orgSlug}/members/${member.id}`, { json: { role } });
+				await api.patch(`/orgs/${orgSlug}/members/${member.id}`, { json: role === 'client' ? { role, client_id: clientId } : { role } });
 				await refresh();
 				return true;
 			} catch (err) {

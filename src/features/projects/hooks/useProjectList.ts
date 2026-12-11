@@ -19,6 +19,7 @@ export function projectDtoToDomain(dto: ProjectDto): Project {
 		description: dto.description ?? '',
 		kind: dto.kind,
 		leadId: dto.lead_id ?? '',
+		clientId: dto.client_id ?? null,
 		memberIds: dto.member_ids ?? [],
 		// Per-viewer: the API answers for the requesting user.
 		starred: dto.starred ?? false,

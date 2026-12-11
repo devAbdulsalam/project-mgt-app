@@ -29,6 +29,12 @@ export interface CreateTicketInput {
 	dueAt?: number;
 	sprint?: string;
 	epicId?: string;
+	/** Live only: the ticket this one sits under. */
+	parentId?: string;
+	/** Live only: existing tickets to link as "relates to". */
+	relatedKeys?: string[];
+	/** Live only: web links attached at creation. */
+	webLinks?: { url: string; title?: string }[];
 	asset?: string;
 	impact?: Ticket['impact'];
 	storyPoints?: number;

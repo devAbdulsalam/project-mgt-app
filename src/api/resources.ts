@@ -48,6 +48,9 @@ export interface ProjectDto {
 	description: string | null;
 	kind: 'service' | 'software';
 	lead_id: string | null;
+	/** The client company the project is for, if any. */
+	client_id?: string | null;
+	created_by?: string | null;
 	color: string | null;
 	last_ticket_seq: number;
 	archived: boolean;
@@ -80,6 +83,9 @@ export interface MemberDto {
 	joined_at?: string;
 	/** A stable URL, or null when that person has no photo. */
 	avatar_url?: string | null;
+	/** Set for client logins: the company they belong to. */
+	client_id?: string | null;
+	client_name?: string | null;
 }
 
 export const useMembers = (org: string) => useOrgList<MemberDto>(org, '/members');

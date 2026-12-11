@@ -31,7 +31,7 @@ export function TeamPage() {
 	const setStatus = (id: string, status: 'Active' | 'Deactivated') => { const m = members.find((x) => x.id === id); if (m) void actions.setStatus(m, status); };
 	const resend = (id: string) => { const m = members.find((x) => x.id === id); if (m) void actions.resendInvite(m); };
 	// Live members have a workspace role (Owner, Admin, Member, Viewer); the mock ones a job title.
-	const roleOf = (m: TeamMember) => (live ? accessRoleLabel(m.accessRole) : m.role);
+	const roleOf = (m: TeamMember) => (live ? (m.accessRole === 'client' && m.clientName ? `Client · ${m.clientName}` : accessRoleLabel(m.accessRole)) : m.role);
 	const now = useNow(60_000);
 	const [inviting, setInviting] = useState(false);
 	const [selected, setSelected] = useState<Set<string>>(new Set());

@@ -160,6 +160,10 @@ const TeamPage = lazyRouteComponent(
 	() => import('@/features/team/pages/TeamPage'),
 	'TeamPage',
 );
+const ClientTeamPage = lazyRouteComponent(
+	() => import('@/features/team/pages/ClientTeamPage'),
+	'ClientTeamPage',
+);
 const RolesPage = lazyRouteComponent(
 	() => import('@/features/team/pages/RolesPage'),
 	'RolesPage',
@@ -448,10 +452,33 @@ const authedRoute = createRoute({
 	component: Outlet,
 });
 
+/**
+ * Where a client login may go: their tickets, the projects they are on, their
+ * notifications and their own team. The API refuses everything else; sending
+ * them elsewhere first saves them a screen of errors.
+ */
+function clientRedirect(org: string, pathname: string) {
+	const rest = pathname.split('/').filter(Boolean).slice(1);
+	const [first, second, third] = rest;
+	if (first === 'tickets' || first === 'notifications' || first === 'client-team' || first === 'me') return null;
+	if (first === 'settings' && second === 'notifications') return null;
+	if (first === 'projects' && !second) return null;
+	if (first === 'projects' && second && third === 'list' && rest.length === 3) return null;
+	if (first === 'projects' && second) {
+		return redirect({ to: '/$org/projects/$projectKey/list', params: { org, projectKey: second }, search: {}, replace: true });
+	}
+	return redirect({ to: '/$org/tickets', params: { org }, search: {}, replace: true });
+}
+
 const orgRoute = createRoute({
 	getParentRoute: () => authedRoute,
 	path: '/$org',
-	beforeLoad: ({ params }) => {
+	beforeLoad: ({ params, location }) => {
+		const current = useAuthStore.getState().org;
+		if (current?.memberRole === 'client' && current.slug === params.org) {
+			const to = clientRedirect(params.org, location.pathname);
+			if (to) throw to;
+		}
 		const { org, availableOrgs, switchOrg } = useAuthStore.getState();
 		if (org && params.org !== org.slug) {
 			const other = availableOrgs.find((o) => o.slug === params.org);
@@ -618,6 +645,11 @@ const usersRoute = createRoute({
 		input: Partial<z.infer<typeof teamSearchSchema>> & SearchSchemaInput,
 	) => teamSearchSchema.parse(input),
 	component: TeamPage,
+});
+const clientTeamRoute = createRoute({
+	getParentRoute: () => orgRoute,
+	path: 'client-team',
+	component: ClientTeamPage,
 });
 const rolesRoute = createRoute({
 	getParentRoute: () => orgRoute,
@@ -868,6 +900,7 @@ const routeTree = rootRoute.addChildren([
 			]),
 			notificationsRoute,
 			usersRoute,
+			clientTeamRoute,
 			rolesRoute,
 			boardsRoute,
 			clientsRoute,

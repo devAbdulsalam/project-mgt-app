@@ -22,7 +22,7 @@ export function ProjectListPage() {
 		<>
 			<TicketList search={search} onSearchChange={onSearchChange} onOpen={(key) => onSearchChange({ panel: key })} projectKey={projectKey} orgSlug={org.slug} toolbar={<Button variant="primary" onClick={() => setCreating(true)}><Plus size={15} aria-hidden /> Create issue</Button>} />
 			{search.panel ? <TicketDetail ticketKey={search.panel} orgSlug={org.slug} onClose={() => onSearchChange({ panel: undefined })} /> : null}
-			<CreateTicketDialog open={creating} onClose={() => setCreating(false)} defaultProjectKey={projectKey} onCreated={(key) => onSearchChange({ panel: key })} />
+			<CreateTicketDialog open={creating} onClose={() => setCreating(false)} defaultProjectKey={projectKey} lockProject onCreated={(key) => onSearchChange({ panel: key })} />
 		</>
 	);
 }

@@ -37,7 +37,10 @@ export interface TeamMember {
 	presence: 'Active' | 'Away' | 'On site' | 'En route' | 'Break';
 	status: MemberStatus;
 	/** The workspace role as the API names it. Only set for live members. */
-	accessRole?: 'owner' | 'admin' | 'member' | 'viewer';
+	accessRole?: 'owner' | 'admin' | 'member' | 'viewer' | 'client';
+	/** For a client login: the company they belong to. */
+	clientId?: string;
+	clientName?: string;
 	lastActiveAt?: number;
 	joinedAt?: number;
 	invitedAt?: number;
@@ -117,6 +120,8 @@ export interface Project {
 	kind: 'service' | 'software';
 	leadId: string;
 	memberIds: string[];
+	/** Live only: the client company the project is for. */
+	clientId?: string | null;
 	starred: boolean;
 	archived: boolean;
 	color: string;
@@ -152,6 +157,21 @@ export interface Comment {
 	at: number;
 	channel?: Channel;
 	fromClient?: boolean;
+	/** Files posted with the comment. */
+	attachments?: Attachment[];
+	/** Web pages posted with the comment. */
+	webLinks?: WebLink[];
+	/** Tickets the comment refers to with #KEY. */
+	refs?: { key: string; title: string; status: string }[];
+}
+
+/** A link to a web page, attached to a ticket or a comment. */
+export interface WebLink {
+	id: string;
+	url: string;
+	title?: string;
+	addedBy?: string;
+	at: number;
 }
 
 export interface Activity {
@@ -167,7 +187,8 @@ export interface Attachment {
 	name: string;
 	/** Human-readable, e.g. "2.4 MB". `bytes` is the number to compare. */
 	size: string;
-	kind: 'image' | 'log' | 'pdf' | 'other';
+	/** What icon to draw. `pdf` is any document; `sheet` and `slides` are spreadsheets and decks. */
+	kind: 'image' | 'log' | 'pdf' | 'sheet' | 'slides' | 'video' | 'audio' | 'archive' | 'other';
 	bytes?: number;
 	contentType?: string;
 	/**
@@ -223,6 +244,12 @@ export interface Ticket {
 	watcherIds: string[];
 	mentionedIds: string[];
 	createdById?: string;
+	/** The ticket this one sits under, when it has one. */
+	parentId?: string;
+	/** Links to web pages added to the ticket itself. */
+	webLinks?: WebLink[];
+	/** True when the API sent the redacted client view: no assignee, no staff names. */
+	clientView?: boolean;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,8 +1,14 @@
 import { z } from 'zod';
 
 export const reportsSearchSchema = z.object({
-	report: z.enum(['service', 'projects']).default('service'),
+	report: z.enum(['service', 'projects', 'period']).default('service'),
 	range: z.enum(['30d', '90d', 'quarter']).default('30d'),
+	/** The period report: a calendar month, quarter or year containing `date`. */
+	period: z.enum(['month', 'quarter', 'year']).optional(),
+	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+	project: z.string().optional(),
+	/** A person whose tickets in the period are shown under the team table. */
+	member: z.string().optional(),
 	client: z.string().optional(),
 	region: z.string().optional(),
 	compare: z.boolean().optional(),

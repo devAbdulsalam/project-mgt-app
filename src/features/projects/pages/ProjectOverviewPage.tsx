@@ -192,7 +192,7 @@ function Overview({ project, orgSlug, projectKey }: { project: Project; orgSlug:
 				</div>
 			</section>
 
-			<CreateTicketDialog open={creating} onClose={() => setCreating(false)} defaultProjectKey={projectKey} onCreated={(key) => setPanel(key)} />
+			<CreateTicketDialog open={creating} onClose={() => setCreating(false)} defaultProjectKey={projectKey} lockProject onCreated={(key) => setPanel(key)} />
 			{panel ? <TicketDetail ticketKey={panel} orgSlug={org.slug} onClose={() => setPanel(undefined)} /> : null}
 		</>
 	);

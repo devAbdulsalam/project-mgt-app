@@ -15,6 +15,7 @@ const ROLE_LABEL: Record<string, MemberRole> = {
 	admin: 'Admin',
 	member: 'Engineer',
 	viewer: 'Viewer',
+	client: 'Viewer',
 };
 
 /** Stable per person, so an avatar keeps its colour between visits. */
@@ -37,6 +38,8 @@ export function memberDtoToDomain(dto: MemberDto): TeamMember {
 		presence: 'Active',
 		status: dto.status === 'active' ? 'Active' : dto.status === 'invited' ? 'Invited' : 'Deactivated',
 		accessRole: dto.role as TeamMember['accessRole'],
+		clientId: dto.client_id ?? undefined,
+		clientName: dto.client_name ?? undefined,
 		phone: dto.phone ?? undefined,
 		lastActiveAt: dto.last_active_at ? Date.parse(dto.last_active_at) : undefined,
 		joinedAt: dto.status === 'invited' || !dto.joined_at ? undefined : Date.parse(dto.joined_at),

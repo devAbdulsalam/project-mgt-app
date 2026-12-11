@@ -2601,7 +2601,7 @@ export function SettingsPage() {
 			}
 		>
 			<div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)] [&>*]:min-w-0">
-				<Card className="hidden h-max p-3 lg:block" data-tour="settings-nav">
+				<Card className={cn('hidden h-max p-3', org.memberRole === 'client' ? '' : 'lg:block')} data-tour="settings-nav">
 					{settingsSections.map((g) => (
 						<div key={g.group} className="mb-2">
 							<div className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-t2 uppercase">

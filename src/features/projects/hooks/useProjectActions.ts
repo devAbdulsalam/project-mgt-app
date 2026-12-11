@@ -22,14 +22,18 @@ export interface ProjectActions {
 		leadId?: string;
 		memberIds?: string[];
 		color?: string;
+		/** The client company the project is for: its client logins can see it. */
+		clientId?: string;
 	}) => Promise<boolean>;
 	setArchived: (project: Project, archived: boolean) => Promise<boolean>;
 	toggleStar: (project: Project) => Promise<void>;
 	update: (
 		project: Project,
-		patch: { name?: string; description?: string; memberIds?: string[]; kind?: Project['kind']; leadId?: string; color?: string },
+		patch: { name?: string; description?: string; memberIds?: string[]; kind?: Project['kind']; leadId?: string; color?: string; clientId?: string | null },
 	) => Promise<boolean>;
 	remove: (project: Project) => Promise<boolean>;
+	/** Live only: one person's role on the project; "lead" makes them its lead. */
+	setMemberRole: (project: Project, userId: string, role: 'lead' | 'contributor' | 'viewer') => Promise<boolean>;
 }
 
 export function useProjectActions(orgSlug: string): ProjectActions {
@@ -76,6 +80,10 @@ export function useProjectActions(orgSlug: string): ProjectActions {
 				db.deleteProject(project.id);
 				return true;
 			},
+			async setMemberRole(project, userId, role) {
+				if (role === 'lead') db.updateProject(project.id, { leadId: userId } as never);
+				return true;
+			},
 		};
 	}
 
@@ -91,6 +99,7 @@ export function useProjectActions(orgSlug: string): ProjectActions {
 						lead_id: input.leadId,
 						member_ids: input.memberIds,
 						color: input.color,
+						client_id: input.clientId || undefined,
 					},
 					idempotencyKey: crypto.randomUUID(),
 				});
@@ -98,6 +107,17 @@ export function useProjectActions(orgSlug: string): ProjectActions {
 				return true;
 			} catch (err) {
 				report(err, 'Could not create that project.');
+				return false;
+			}
+		},
+
+		async setMemberRole(project, userId, role) {
+			try {
+				await api.put(`/orgs/${orgSlug}/projects/${project.key}/members/${userId}`, { json: { role } });
+				await invalidate();
+				return true;
+			} catch (err) {
+				report(err, 'Could not change that role.');
 				return false;
 			}
 		},
@@ -136,6 +156,8 @@ export function useProjectActions(orgSlug: string): ProjectActions {
 						kind: patch.kind,
 						lead_id: patch.leadId || undefined,
 						color: patch.color,
+						// Empty string clears the client; undefined leaves it alone.
+						client_id: patch.clientId === undefined ? undefined : patch.clientId || null,
 					},
 				});
 				await invalidate();

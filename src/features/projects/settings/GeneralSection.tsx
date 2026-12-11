@@ -6,6 +6,8 @@ import { cn } from '@/shared/lib/cn';
 import { toast } from '@/shared/lib/toast-store';
 import { useAuthStore } from '@/shared/lib/auth-store';
 import { memberById } from '@/mocks/db';
+import { useClients } from '@/api/resources';
+import { isLiveApi } from '@/shared/lib/live-api';
 import type { Project } from '@/mocks/types';
 import { Row, SaveBar, SectionCard } from './shared';
 import { useProjectActions } from '../hooks/useProjectActions';
@@ -17,7 +19,9 @@ export function GeneralSection({ project }: { project: Project }) {
 	const org = useAuthStore((s) => s.org)!;
 	const actions = useProjectActions(org.slug);
 	const { draft, setDraft, dirty, save, discard } = useSectionDraft(project, 'general');
-	const base = { name: project.name, description: project.description, kind: project.kind, leadId: project.leadId, color: project.color };
+	const live = isLiveApi();
+	const clients = useClients(live ? org.slug : '');
+	const base = { name: project.name, description: project.description, kind: project.kind, leadId: project.leadId, color: project.color, clientId: project.clientId ?? '' };
 	const baseKey = JSON.stringify(base);
 	const [info, setInfo] = useState(base);
 	const [infoBase, setInfoBase] = useState(baseKey);
@@ -26,7 +30,8 @@ export function GeneralSection({ project }: { project: Project }) {
 		setInfo(base);
 	}
 	const infoDirty = JSON.stringify(info) !== baseKey;
-	const members = project.memberIds.map((id) => memberById(id)).filter(Boolean);
+	// A client can be on a project but never lead it.
+	const members = project.memberIds.map((id) => memberById(id)).filter((m) => m && m.accessRole !== 'client');
 	const patch = (p: Partial<typeof draft>) => setDraft({ ...draft, ...p });
 
 	const onSave = async () => {
@@ -56,6 +61,14 @@ export function GeneralSection({ project }: { project: Project }) {
 						{members.map((m) => <option key={m!.id} value={m!.id}>{m!.name} · {m!.role}</option>)}
 					</Select>
 				</Row>
+				{live ? (
+					<Row label="Client" sub="Their client logins see this project and can raise tickets in it">
+						<Select value={info.clientId} onChange={(e) => setInfo({ ...info, clientId: e.target.value })} className="sm:w-[260px]">
+							<option value="">Internal project (no client)</option>
+							{(clients.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+						</Select>
+					</Row>
+				) : null}
 				<Row label="Colour" sub="Used for the project avatar and calendar bands">
 					<div className="flex flex-wrap items-center gap-2">
 						{swatches.map((c) => (

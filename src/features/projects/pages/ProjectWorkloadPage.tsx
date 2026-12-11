@@ -268,7 +268,7 @@ export function ProjectWorkloadPage() {
 				</div>
 			</section>
 
-			<CreateTicketDialog open={creating} onClose={() => setCreating(false)} defaultProjectKey={projectKey} onCreated={(key) => setSearch({ panel: key })} />
+			<CreateTicketDialog open={creating} onClose={() => setCreating(false)} defaultProjectKey={projectKey} lockProject onCreated={(key) => setSearch({ panel: key })} />
 			{search.panel ? <TicketDetail ticketKey={search.panel} orgSlug={org.slug} onClose={() => setSearch({ panel: undefined })} /> : null}
 		</>
 	);

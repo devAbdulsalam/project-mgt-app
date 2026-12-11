@@ -75,12 +75,17 @@ export const DEFAULT_UPLOAD_POLICY: UploadPolicy = {
 	scanned: false,
 };
 
-/** The four icons the UI has, from an extension. Mirrors the server's grouping. */
+/** Which icon a file gets, from its type and extension. Mirrors the server's grouping. */
 function kindOf(name: string, type: string): Attachment['kind'] {
 	if (type.startsWith('image/')) return 'image';
 	if (/\.(png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?)$/i.test(name)) return 'image';
-	if (/\.(log|txt|csv|json)$/i.test(name)) return 'log';
-	if (/\.(pdf|docx?|xlsx?|pptx?|od[ts])$/i.test(name)) return 'pdf';
+	if (/\.(xlsx?|xlsm|ods|csv|tsv)$/i.test(name)) return 'sheet';
+	if (/\.(pptx?|odp)$/i.test(name)) return 'slides';
+	if (/\.(log|txt|json|md|markdown)$/i.test(name)) return 'log';
+	if (/\.(pdf|docx?|odt|rtf)$/i.test(name)) return 'pdf';
+	if (type.startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(name)) return 'video';
+	if (type.startsWith('audio/') || /\.(mp3|m4a|ogg|oga|wav|weba)$/i.test(name)) return 'audio';
+	if (/\.(zip|gz|tgz|7z|rar)$/i.test(name)) return 'archive';
 	return 'other';
 }
 

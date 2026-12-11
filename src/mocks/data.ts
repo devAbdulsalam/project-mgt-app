@@ -43,6 +43,10 @@ export interface Org {
 	setupStepsTotal: number;
 	invitesAccepted: number;
 	invitesSent: number;
+	/** The signed-in person's role in this workspace, as the API names it (owner, admin, member, viewer, client). */
+	memberRole?: string;
+	/** For a client login: the client company they belong to. */
+	clientId?: string | null;
 }
 
 export const orgs: Org[] = [

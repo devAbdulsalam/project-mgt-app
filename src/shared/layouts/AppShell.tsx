@@ -30,7 +30,7 @@ import { Toaster } from '@/shared/ui/Toaster';
 import { CommandPalette } from '@/features/search/CommandPalette';
 import { BellPopover } from '@/features/notifications/components/BellPopover';
 import { useUnreadCount } from '@/features/notifications/api';
-import { sidebarNav, mobileTabs } from './nav';
+import { sidebarNav, mobileTabs, clientSidebarNav, clientMobileTabs } from './nav';
 import { LogoutDialog } from './LogoutDialog';
 import patternBg from '@/assets/patterns/pattern4.png';
 
@@ -159,13 +159,14 @@ function NavLinks({
 }) {
 	const org = useAuthStore((s) => s.org)!;
 	const unread = useUnread();
+	const items = org.memberRole === 'client' ? clientSidebarNav : sidebarNav;
 	return (
 		<nav
 			className={cn('flex-1', flow ? 'overflow-visible' : 'overflow-y-auto', className)}
 			aria-label="Primary"
 			data-tour={collapsed ? undefined : 'nav'}
 		>
-			{sidebarNav.map((item) => (
+			{items.map((item) => (
 				<Link
 					key={item.to}
 					to={`/$org/${item.to}` as '/$org/dashboard'}
@@ -660,13 +661,14 @@ function MobileDrawer({
 
 function MobileTabBar({ orgSlug }: { orgSlug: string }) {
 	const unread = useUnread();
+	const isClient = useAuthStore((s) => s.org?.memberRole === 'client');
 	return (
 		<nav
 			className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--spacing-tabbar)+env(safe-area-inset-bottom))] justify-around border-t border-border bg-white px-2 pt-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
 			aria-label="Primary"
 			data-tour="tabbar"
 		>
-			{mobileTabs.map((t) => (
+			{(isClient ? clientMobileTabs : mobileTabs).map((t) => (
 				<Link
 					key={t.to}
 					to={`/$org/${t.to}` as '/$org/dashboard'}

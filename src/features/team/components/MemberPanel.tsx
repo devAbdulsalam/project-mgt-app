@@ -7,6 +7,8 @@ import { isLiveApi } from '@/shared/lib/live-api';
 import { toast } from '@/shared/lib/toast-store';
 import { relativeTime, useNow } from '@/shared/lib/time';
 import type { MemberRole, TeamMember } from '@/mocks/types';
+import { useClients } from '@/api/resources';
+import { ReminderSettingsCard } from '@/features/settings/live';
 import { accessRoleLabel, useMyAccess, useOpenCounts, useTeamActions, type AccessRole } from '../hooks/useTeam';
 
 const roles: MemberRole[] = ['Admin', 'Operations Lead', 'Support agent', 'Field engineer', 'Developer', 'Product lead', 'Designer', 'Engineer', 'Viewer'];
@@ -23,15 +25,22 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 	const now = useNow(60_000);
 	const [role, setRole] = useState<MemberRole>(member.role);
 	const [accessRole, setAccessRole] = useState<AccessRole>(member.accessRole ?? 'member');
+	const [clientId, setClientId] = useState(member.clientId ?? '');
+	const [showReminders, setShowReminders] = useState(false);
+	const clientsQuery = useClients(live && accessRole === 'client' ? orgSlug : '');
 	const [teams, setTeams] = useState(member.teams);
 	const [editing, setEditing] = useState(false);
 	const [name, setName] = useState(member.name);
 	const [base, setBase] = useState(member.base);
-	const dirty = live ? accessRole !== member.accessRole : role !== member.role || teams.join() !== member.teams.join() || name !== member.name || base !== member.base;
+	const dirty = live ? accessRole !== member.accessRole || (accessRole === 'client' && clientId !== (member.clientId ?? '')) : role !== member.role || teams.join() !== member.teams.join() || name !== member.name || base !== member.base;
 
 	const save = async () => {
 		if (live) {
-			if (await actions.setRole(member, accessRole)) toast('Role updated', { tone: 'success' });
+			if (accessRole === 'client' && !clientId) {
+				toast('Choose the client company this person belongs to.', { tone: 'danger' });
+				return;
+			}
+			if (await actions.setRole(member, accessRole, clientId || undefined)) toast('Role updated', { tone: 'success' });
 			return;
 		}
 		update(member.id, { role, teams, name, base, team: teams[0] ?? member.team });
@@ -62,6 +71,9 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 			{live ? (
 				<dl className="mt-4 divide-y divide-border text-[13px]">
 					<div className="flex items-center gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Role</dt><dd className="flex-1"><Select value={accessRole} onChange={(e) => setAccessRole(e.target.value as AccessRole)} className="h-9" aria-label="Role" disabled={member.id === meId || !access.can('member.update')}>{access.grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}{access.grantable.some((r) => r.id === member.accessRole) ? null : <option value={member.accessRole}>{accessRoleLabel(member.accessRole)}</option>}</Select></dd></div>
+					{accessRole === 'client' ? (
+						<div className="flex items-center gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Company</dt><dd className="flex-1"><Select value={clientId} onChange={(e) => setClientId(e.target.value)} className="h-9" aria-label="Client company" disabled={!access.can('member.update')}><option value="">{clientsQuery.isPending ? (member.clientName ?? 'Loading…') : 'Choose a client'}</option>{(clientsQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></dd></div>
+					) : null}
 					<div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Email</dt><dd className="min-w-0 flex-1 break-words">{member.email}</dd></div>
 					{member.phone ? <div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Phone</dt><dd className="flex-1">{member.phone}</dd></div> : null}
 					<div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Status</dt><dd className="flex-1">{member.status}</dd></div>
@@ -80,6 +92,15 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 				{member.monthStats ? <div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">This month</dt><dd className="flex-1">{member.monthStats}</dd></div> : null}
 			</dl>
 			)}
+
+			{live && access.can('member.update') && member.accessRole !== 'client' && member.status === 'Active' && member.id !== meId ? (
+				<div className="mt-3">
+					<button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => setShowReminders((v) => !v)} aria-expanded={showReminders}>
+						{showReminders ? 'Hide reminder settings' : 'Reminder settings…'}
+					</button>
+					{showReminders ? <div className="mt-2"><ReminderSettingsCard path={`/members/${member.id}/reminders`} who={member.name.split(' ')[0]} /></div> : null}
+				</div>
+			) : null}
 
 			<div className="mt-4 flex items-center justify-between">
 				{member.id === meId ? <span className="text-xs text-t3">This is you</span> : !access.can('member.update') ? <span /> : member.status === 'Deactivated' ? <Button variant="ghost" className="text-success-fg" onClick={async () => { if (await setStatus(member.id, 'Active')) toast(`${member.name} reactivated`, { tone: 'success' }); }}>Reactivate</Button> : <Button variant="ghost" className="text-danger-fg" onClick={async () => { if (window.confirm(`Deactivate ${member.name}? They lose access immediately; open tickets stay assigned.`)) { if (await setStatus(member.id, 'Deactivated')) toast(`${member.name} deactivated`); } }}>Deactivate</Button>}
