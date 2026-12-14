@@ -64,12 +64,13 @@ export function LoginPage() {
 				return;
 			}
 
-			const { org, user } = useAuthStore.getState();
+			const { org, user, pendingInvitations, joined } = useAuthStore.getState();
 			const firstName = user?.name.split(' ')[0];
-			toast(firstName ? `Welcome back, ${firstName}` : 'Welcome back', { tone: 'success' });
-			if (redirect) navigate({ to: redirect });
+			if (org && joined.includes(org.slug)) toast(`Welcome to ${org.name}`, { tone: 'success', description: 'Your invitation was accepted.' });
+			else toast(firstName ? `Welcome back, ${firstName}` : 'Welcome back', { tone: 'success' });
+			if (redirect && !joined.length) navigate({ to: redirect });
 			else if (org) navigate({ to: '/$org/dashboard', params: { org: org.slug }, search: {} });
-			else navigate({ to: '/signup/workspace' });
+			else navigate({ to: pendingInvitations > 0 ? '/invitations' : '/signup/workspace' });
 		} catch (e) {
 			if (e instanceof AuthError && (e.field === 'email' || e.field === 'password'))
 				form.setError(e.field, { message: e.message }, { shouldFocus: true });

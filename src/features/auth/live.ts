@@ -17,6 +17,8 @@ interface SessionResponse {
 	expires_at: string;
 	user: { id: string; email: string; name: string; phone: string | null; email_verified: boolean; avatar_url?: string | null };
 	org: LiveOrg | null;
+	/** Workspaces this sign-in joined by accepting their invitations. */
+	joined?: string[];
 }
 
 interface LiveOrg {
@@ -103,6 +105,8 @@ export interface Session {
 	 * workspace, the second needs to answer an invitation.
 	 */
 	pendingInvitations: number;
+	/** Slugs of the workspaces this sign-in just joined (it accepts invitations). */
+	joined?: string[];
 }
 
 /**
@@ -112,8 +116,8 @@ export interface Session {
  * membership the login response happened to include: /auth/me is the only
  * response that carries the full org list and the server's permission set.
  */
-export async function fetchMe(): Promise<Session> {
-	const me = await api.get<MeResponse>('/auth/me');
+export async function fetchMe(orgSlug?: string): Promise<Session> {
+	const me = await api.get<MeResponse>(orgSlug ? `/auth/me?org=${encodeURIComponent(orgSlug)}` : '/auth/me');
 	return {
 		user: toUser(me.user, me.active_org?.role),
 		org: me.active_org ? toOrg(me.active_org) : null,
@@ -154,7 +158,8 @@ export async function login(
 		expiresAt: Date.parse(res.expires_at),
 	});
 
-	return { requiresOtp: false, session: await fetchMe() };
+	// Opens the workspace the server chose: the one just joined, if any.
+	return { requiresOtp: false, session: { ...(await fetchMe(res.org?.slug)), joined: res.joined ?? [] } };
 }
 
 /** Step two: exchange the code for the session the app will actually use. */
@@ -168,7 +173,28 @@ export async function verifyOtp(email: string, code: string): Promise<Session> {
 
 	// The session response carries only the first membership; /auth/me has the
 	// full list and the permissions, and now has a token to authenticate with.
-	return fetchMe();
+	return { ...(await fetchMe(session.org?.slug)), joined: session.joined ?? [] };
+}
+
+/**
+ * Sets a new password from an emailed link.
+ *
+ * A plain reset link returns nothing: the person signs in next. An invitation
+ * link signs them straight in and joins the workspace, so the session comes
+ * back here.
+ */
+export async function resetPassword(token: string, password: string): Promise<Session | null> {
+	const res = await api.post<SessionResponse | undefined>('/auth/password/reset', {
+		json: { token, password },
+		idempotencyKey: crypto.randomUUID(),
+	});
+	if (!res?.access_token) return null;
+
+	useTokenStore.getState().setTokens({
+		accessToken: res.access_token,
+		expiresAt: Date.parse(res.expires_at),
+	});
+	return { ...(await fetchMe(res.org?.slug)), joined: res.joined ?? [] };
 }
 
 export async function resendOtp(email: string): Promise<void> {

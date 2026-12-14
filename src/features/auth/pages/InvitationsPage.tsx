@@ -1,8 +1,8 @@
 // Answering the invitations waiting on you.
 //
-// Reachable while signed in with no workspace, which is the state an invited
-// person lands in: signing in no longer joins anything by itself, so this is
-// where they say yes or no. It is also where someone with no invitations is
+// Signing in now accepts invitations by itself, so an invited person goes
+// straight to the dashboard. This screen is the fallback for a session that was
+// already open when an invitation arrived: there they say yes or no. It is also where someone with no invitations is
 // told to create a workspace instead, so the "signed in with nowhere to go"
 // state always has an answer on screen.
 

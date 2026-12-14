@@ -7,7 +7,8 @@ import { LinkIcon } from 'lucide-react';
 import { AuthShell, PanelHeadline } from '@/shared/layouts/AuthShell';
 import { Button, Field } from '@/shared/ui';
 import { toast } from '@/shared/lib/toast-store';
-import { authApi } from '../api';
+import { resetPassword } from '../live';
+import { useAuthStore } from '@/shared/lib/auth-store';
 import { describeAuthError } from '../lib/auth-errors';
 import {
 	PasswordInput,
@@ -30,6 +31,7 @@ type FormValues = z.infer<typeof schema>;
 export function ResetPasswordPage() {
 	const { token } = useSearch({ from: '/reset-password' });
 	const navigate = useNavigate();
+	const hydrate = useAuthStore((s) => s.hydrate);
 	const form = useForm<FormValues>({
 		resolver: zodResolver(schema),
 		defaultValues: { password: '', confirm: '' },
@@ -43,7 +45,18 @@ export function ResetPasswordPage() {
 	const onSubmit = form.handleSubmit(async ({ password }) => {
 		form.clearErrors('root');
 		try {
-			await authApi.resetPassword(token!, password);
+			const session = await resetPassword(token!, password);
+			// An invitation link: the password was the last step. They are signed
+			// in and in the workspace, so open its dashboard.
+			if (session?.org) {
+				hydrate(session);
+				toast(`Welcome to ${session.org.name}`, {
+					tone: 'success',
+					description: 'Your password is set. Use it with your email next time you sign in.',
+				});
+				navigate({ to: '/$org/dashboard', params: { org: session.org.slug }, replace: true, search: {} });
+				return;
+			}
 			toast('Password updated', {
 				tone: 'success',
 				description: "Sign in with your new password. You've been signed out on your other devices.",

@@ -44,8 +44,10 @@ export function LoginOtpPage() {
 		try {
 			const org = await verifyOtp(code);
 			useTourStore.getState().flagLogin();
-			const firstName = useAuthStore.getState().user?.name.split(' ')[0];
-			toast(firstName ? `Welcome back, ${firstName}` : "You're signed in", { tone: 'success' });
+			const { user, joined } = useAuthStore.getState();
+			const firstName = user?.name.split(' ')[0];
+			if (org && joined.includes(org.slug)) toast(`Welcome to ${org.name}`, { tone: 'success', description: 'Your invitation was accepted.' });
+			else toast(firstName ? `Welcome back, ${firstName}` : "You're signed in", { tone: 'success' });
 
 			// No workspace yet: the authed guard sends them on to answer an
 			// invitation or create one, so there is nowhere to pass params for.
@@ -55,7 +57,8 @@ export function LoginOtpPage() {
 			}
 
 			navigate({
-				to: redirect ?? '/$org/dashboard',
+				// Someone who just joined opens the new workspace, not an old link.
+				to: (joined.length ? undefined : redirect) ?? '/$org/dashboard',
 				params: { org: org.slug },
 				replace: true,
 			});

@@ -66,6 +66,8 @@ interface AuthState {
 	 * workspace, the second to answer.
 	 */
 	pendingInvitations: number;
+	/** Workspaces the last sign-in joined by accepting their invitations; for the welcome toast. */
+	joined: string[];
 	/** Pending step-up: sign-in accepted, waiting for OTP. */
 	pendingLogin: { userId: string; orgId: string; phone: string; remember: boolean; email?: string } | null;
 	signup: SignupDraft;
@@ -138,6 +140,7 @@ export const useAuthStore = create<AuthState>()(
 			availableOrgs: [],
 			permissions: [],
 			pendingInvitations: 0,
+			joined: [],
 			pendingLogin: null,
 			signup: emptySignup,
 
@@ -149,8 +152,8 @@ export const useAuthStore = create<AuthState>()(
 						// A second factor is opt-in, so most sign-ins finish here and the
 						// OTP screen is never shown.
 						if (!result.requiresOtp) {
-							const { user, org, orgs: available, permissions, pendingInvitations } = result.session;
-							set({ status: 'authenticated', user, org, availableOrgs: available, permissions, pendingInvitations, pendingLogin: null });
+							const { user, org, orgs: available, permissions, pendingInvitations, joined = [] } = result.session;
+							set({ status: 'authenticated', user, org, availableOrgs: available, permissions, pendingInvitations, joined, pendingLogin: null });
 							return { requiresOtp: false, phone: '' };
 						}
 
@@ -177,8 +180,8 @@ export const useAuthStore = create<AuthState>()(
 					const pending = get().pendingLogin;
 					if (!pending?.email) throw new AuthError('Your sign-in session expired. Please sign in again.');
 					try {
-						const { user, org, orgs: available, permissions, pendingInvitations } = await live.verifyOtp(pending.email, code.trim());
-						set({ status: 'authenticated', user, org, availableOrgs: available, permissions, pendingInvitations, pendingLogin: null });
+						const { user, org, orgs: available, permissions, pendingInvitations, joined = [] } = await live.verifyOtp(pending.email, code.trim());
+						set({ status: 'authenticated', user, org, availableOrgs: available, permissions, pendingInvitations, joined, pendingLogin: null });
 						// A workspace-less session is legitimate now: they may have an
 						// invitation to answer, or need to create one. The router decides.
 						return org;
@@ -218,6 +221,7 @@ export const useAuthStore = create<AuthState>()(
 					availableOrgs: available,
 					permissions: permissions ?? [],
 					pendingInvitations: pendingInvitations ?? 0,
+					joined: [],
 					pendingLogin: null,
 				});
 			},
@@ -236,7 +240,7 @@ export const useAuthStore = create<AuthState>()(
 				// Fire-and-forget: the session is revoked server-side, but the UI
 				// should not wait on the network to sign someone out.
 				if (isLiveApi()) void live.logout();
-				set({ status: 'anonymous', user: null, org: null, availableOrgs: [], permissions: [], pendingInvitations: 0, pendingLogin: null });
+				set({ status: 'anonymous', user: null, org: null, availableOrgs: [], permissions: [], pendingInvitations: 0, joined: [], pendingLogin: null });
 			},
 
 			updateSignup(patch) {
