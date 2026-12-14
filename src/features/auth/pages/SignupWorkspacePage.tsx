@@ -11,6 +11,8 @@ import { initials, slugify } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/cn';
 import { cities, industries, modules, teamSizes, type ModuleOption } from '@/mocks/data';
 import { AuthHeading, FormError } from '../components/AuthHeading';
+import { describeAuthError } from '../lib/auth-errors';
+import { toast } from '@/shared/lib/toast-store';
 import { useLiveApi } from '@/shared/lib/live-api';
 import { SIGNUP_STEPS } from '../lib/steps';
 
@@ -87,14 +89,13 @@ export function SignupWorkspacePage() {
 
 		try {
 			await createWorkspace();
+			toast('Workspace created', { tone: 'success', description: 'Now invite the people you work with.' });
 			navigate({ to: '/signup/team' });
 		} catch (e) {
-			if (e instanceof AuthError && e.field === 'email') {
-				// The only field-level failure the server reports here is a taken
-				// slug, which arrives without a field name of its own.
-				form.setError('slug', { message: e.message });
+			if (e instanceof AuthError && e.field === 'slug') {
+				form.setError('slug', { message: e.message }, { shouldFocus: true });
 			} else {
-				setError(e instanceof Error ? e.message : 'Something went wrong');
+				setError(e instanceof AuthError ? e.message : describeAuthError(e, "We couldn't create your workspace. Try again.").message);
 			}
 		} finally {
 			setBusy(false);
@@ -147,7 +148,7 @@ export function SignupWorkspacePage() {
 								id={id}
 								aria-describedby={d}
 								invalid={!!form.formState.errors.slug}
-								leading={<span className="text-[13px] text-t2">ledgedesk.app/</span>}
+								leading={<span className="text-[13px] text-t2">steamlog.app/</span>}
 								className="font-semibold"
 								trailing={slug.length >= 3 && !form.formState.errors.slug ? <CheckCircle2 size={15} className="text-success" aria-label="Available" /> : null}
 								{...form.register('slug')}

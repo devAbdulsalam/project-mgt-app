@@ -882,7 +882,7 @@ export const useDb = create<DbState>()(
 			};
 		},
 		{
-			name: 'ledgedesk.db',
+			name: 'steamlog.db',
 			version: SEED_VERSION,
 			storage: createJSONStorage(() => sessionStorage),
 			partialize: (s) => ({ tickets: s.tickets, projects: s.projects, members: s.members, notifications: s.notifications, prefs: s.prefs, nextKey: s.nextKey, clientAccounts: s.clientAccounts, assets: s.assets, visits: s.visits, kb: s.kb, settings: s.settings }),

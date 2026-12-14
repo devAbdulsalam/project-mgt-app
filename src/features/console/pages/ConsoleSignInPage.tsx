@@ -113,7 +113,7 @@ export function ConsoleSignInPage() {
 						<div className="min-w-0">
 							<div className="flex items-center gap-2">
 								<h1 className="text-base font-semibold text-t1">
-									Ledge console
+									Steamlog console
 								</h1>
 								<ConsoleInternalBadge />
 							</div>
@@ -140,7 +140,7 @@ export function ConsoleSignInPage() {
 									aria-describedby={describedBy}
 									invalid={field === 'email'}
 									onChange={(e) => setEmail(e.target.value)}
-									placeholder="you@ledge.com"
+									placeholder="you@steamlog.com"
 									leading={<Mail size={15} />}
 								/>
 							)}
@@ -190,7 +190,7 @@ export function ConsoleSignInPage() {
 					<p className="mt-4 border-t border-border pt-4 text-[11px] leading-relaxed text-t3">
 						Not an operator?{' '}
 						<Link to="/login" className="text-brand-900 underline">
-							Sign in to Ledge
+							Sign in to Steamlog
 						</Link>{' '}
 						instead. Every action in this console is recorded against your
 						account.

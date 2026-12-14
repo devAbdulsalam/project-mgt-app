@@ -31,7 +31,7 @@ export function Nav() {
 			className="group/nav sticky top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] duration-300 data-[scrolled=true]:bg-white/85 data-[scrolled=true]:shadow-[0_1px_0_var(--color-border)] data-[scrolled=true]:backdrop-blur-md"
 		>
 			<div className={cn(container, 'flex h-[68px] items-center gap-6 transition-[height] duration-300 group-data-[scrolled=true]/nav:h-[60px]')}>
-				<Link to="/" className="shrink-0" aria-label="Ledge Desk home">
+				<Link to="/" className="shrink-0" aria-label="Steamlog home">
 					<Wordmark light={false} />
 				</Link>
 

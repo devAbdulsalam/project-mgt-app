@@ -16,6 +16,8 @@ import { useAuthStore } from '@/shared/lib/auth-store';
 import { relativeTime } from '@/shared/lib/time';
 import { acceptInvitation, declineInvitation, listInvitations, type Invitation } from '../live';
 import { AuthHeading, FormError } from '../components/AuthHeading';
+import { describeAuthError } from '../lib/auth-errors';
+import { ApiError } from '@/api';
 
 export function InvitationsPage() {
 	const navigate = useNavigate();
@@ -33,10 +35,10 @@ export function InvitationsPage() {
 			.then((list) => {
 				if (!cancelled) setInvitations(list);
 			})
-			.catch(() => {
+			.catch((e) => {
 				if (!cancelled) {
 					setInvitations([]);
-					setError('We could not load your invitations. Try again in a moment.');
+					setError(describeAuthError(e, "We couldn't load your invitations. Refresh the page to try again.").message);
 				}
 			});
 		return () => {
@@ -59,7 +61,10 @@ export function InvitationsPage() {
 			toast(`You joined ${invite.orgName}`, { tone: 'success' });
 			navigate({ to: '/$org/dashboard', params: { org: invite.orgSlug }, replace: true, search: {} });
 		} catch (e) {
-			setError(e instanceof Error ? e.message : 'We could not accept that invitation.');
+			const info = describeAuthError(e, "We couldn't accept that invitation. Try again.");
+			// A closed invitation will never work: take it off the list.
+			if (e instanceof ApiError && e.code === 'invitation_not_found') setInvitations((list) => (list ?? []).filter((i) => i.orgSlug !== invite.orgSlug));
+			setError(info.message);
 		} finally {
 			setBusy(undefined);
 		}
@@ -71,9 +76,9 @@ export function InvitationsPage() {
 		try {
 			await declineInvitation(invite.orgSlug);
 			setInvitations((list) => (list ?? []).filter((i) => i.orgSlug !== invite.orgSlug));
-			toast(`Declined ${invite.orgName}`);
+			toast(`Declined the invitation to ${invite.orgName}`);
 		} catch (e) {
-			setError(e instanceof Error ? e.message : 'We could not decline that invitation.');
+			setError(describeAuthError(e, "We couldn't decline that invitation. Try again.").message);
 		} finally {
 			setBusy(undefined);
 		}

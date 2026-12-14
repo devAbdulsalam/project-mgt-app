@@ -16,6 +16,6 @@ export const useUiStore = create<UiState>()(
 			toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
 			dismissBanner: () => set({ bannerDismissed: true }),
 		}),
-		{ name: 'ledgedesk.ui' },
+		{ name: 'steamlog.ui' },
 	),
 );

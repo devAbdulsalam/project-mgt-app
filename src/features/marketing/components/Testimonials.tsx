@@ -14,7 +14,7 @@ const stories = [
 		thread: [
 			{
 				side: 'left',
-				text: 'Ledge Desk has been a lifesaver. Every WhatsApp message becomes a ticket with an SLA timer, so nothing slips.',
+				text: 'Steamlog has been a lifesaver. Every WhatsApp message becomes a ticket with an SLA timer, so nothing slips.',
 			},
 			{ side: 'right', text: 'Thanks, Adaeze!' },
 			{ side: 'right', text: 'Glad the queue is under control.' },
@@ -63,7 +63,7 @@ export function Testimonials() {
 					}
 				>
 					Centralise every request from email, WhatsApp, phone and the client
-					portal. Ledge Desk categorises it, starts the SLA clock and surfaces
+					portal. Steamlog categorises it, starts the SLA clock and surfaces
 					the drivers of unhappy clients before renewals are at risk.
 				</SectionHeader>
 

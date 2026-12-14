@@ -6,8 +6,9 @@ import { Link } from '@tanstack/react-router';
 import { MailCheck } from 'lucide-react';
 import { AuthShell, PanelHeadline } from '@/shared/layouts/AuthShell';
 import { Button, Field, Input } from '@/shared/ui';
-import { ApiError } from '@/api';
+import { toast } from '@/shared/lib/toast-store';
 import { authApi } from '../api';
+import { describeAuthError } from '../lib/auth-errors';
 import { AuthHeading, FormError } from '../components/AuthHeading';
 
 const schema = z.object({
@@ -22,6 +23,7 @@ type FormValues = z.infer<typeof schema>;
 export function ForgotPasswordPage() {
 	const [sentTo, setSentTo] = useState<string>();
 	const [requestError, setRequestError] = useState<string>();
+	const [resending, setResending] = useState(false);
 	const form = useForm<FormValues>({
 		resolver: zodResolver(schema),
 		defaultValues: { email: '' },
@@ -32,13 +34,28 @@ export function ForgotPasswordPage() {
 			await authApi.requestPasswordReset(v.email);
 			setSentTo(v.email);
 		} catch (error) {
-			setRequestError(
-				error instanceof ApiError
-					? error.message
-					: 'Could not send the reset link. Check your connection and try again.',
-			);
+			const info = describeAuthError(error, "We couldn't send the reset link. Try again.");
+			if (info.field === 'email') form.setError('email', { message: info.message }, { shouldFocus: true });
+			else setRequestError(info.message);
 		}
 	});
+
+	const resend = async () => {
+		if (!sentTo || resending) return;
+		setResending(true);
+		try {
+			await authApi.requestPasswordReset(sentTo);
+			toast('Reset link sent again', {
+				tone: 'success',
+				description: 'Use the newest email. Older links stop working.',
+			});
+		} catch (error) {
+			const info = describeAuthError(error, "We couldn't resend the link. Try again.");
+			toast(info.title, { tone: 'danger', description: info.message });
+		} finally {
+			setResending(false);
+		}
+	};
 
 	return (
 		<AuthShell
@@ -56,8 +73,27 @@ export function ForgotPasswordPage() {
 					</span>
 					<AuthHeading title="Check your inbox">
 						If <b className="text-t1">{sentTo}</b> belongs to an account, a
-						reset link is on its way.
+						reset link is on its way. It can take a minute, so check spam too.
 					</AuthHeading>
+					<p className="text-[13px] text-t2">
+						Didn't get it?{' '}
+						<button
+							type="button"
+							onClick={resend}
+							disabled={resending}
+							className="font-semibold text-brand-600 hover:underline disabled:opacity-60"
+						>
+							{resending ? 'Sending…' : 'Resend the link'}
+						</button>
+						{' · '}
+						<button
+							type="button"
+							onClick={() => setSentTo(undefined)}
+							className="text-brand-600 hover:underline"
+						>
+							Use a different email
+						</button>
+					</p>
 					<div className="mt-6">
 						<Link
 							to="/login"

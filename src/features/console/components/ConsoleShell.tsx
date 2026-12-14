@@ -90,7 +90,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
 						<span className="grid size-7 place-items-center rounded-sm bg-brand-900 text-white">
 							<ShieldCheck size={15} />
 						</span>
-						<span className="text-sm font-semibold">Ledge console</span>
+						<span className="text-sm font-semibold">Steamlog console</span>
 						{/* Marks the surface as not-the-product, everywhere it appears. An
 						 operator who screenshots this and pastes it into a support thread
 						 should make clear it is the operator console. */}

@@ -6,10 +6,17 @@ import { isLiveApi } from '@/shared/lib/live-api';
 import { useAuthStore } from '@/shared/lib/auth-store';
 import { restore } from '@/features/auth/live';
 import { setSessionLostHandler } from '@/api/session';
+import { Toaster } from '@/shared/ui/Toaster';
+import { toast } from '@/shared/lib/toast-store';
 
 // If the server ends the session mid-use (revoked, expired), go to sign-in rather than
 // leaving every request failing.
-setSessionLostHandler(() => useAuthStore.getState().logout());
+setSessionLostHandler(() => {
+	const wasSignedIn = useAuthStore.getState().status === 'authenticated';
+	useAuthStore.getState().logout();
+	// Without this the person is simply on the sign-in page with no idea why.
+	if (wasSignedIn) toast('Your session has ended', { description: 'For your security, please sign in again to continue.' });
+});
 
 const queryClient = new QueryClient({
 	defaultOptions: {
@@ -76,6 +83,8 @@ export function App() {
 	return (
 		<QueryClientProvider client={queryClient}>
 			<RouterProvider router={router} />
+			{/* At the root, not in a layout: toasts must survive the move from one shell to another (signed out → sign-in page, reset → sign-in). */}
+			<Toaster />
 		</QueryClientProvider>
 	);
 }

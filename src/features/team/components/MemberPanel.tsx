@@ -9,6 +9,7 @@ import { relativeTime, useNow } from '@/shared/lib/time';
 import type { MemberRole, TeamMember } from '@/mocks/types';
 import { useClients } from '@/api/resources';
 import { ReminderSettingsCard } from '@/features/settings/live';
+import { CHECK_SPAM_HINT, resendState } from '../hooks/useTeam';
 import { accessRoleLabel, useMyAccess, useOpenCounts, useTeamActions, type AccessRole } from '../hooks/useTeam';
 
 const roles: MemberRole[] = ['Admin', 'Operations Lead', 'Support agent', 'Field engineer', 'Developer', 'Product lead', 'Designer', 'Engineer', 'Viewer'];
@@ -64,9 +65,17 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 				{access.can('member.update') && (!live || member.status !== 'Invited') ? <Button size="md" onClick={() => { void actions.resetPassword(member); }}><KeyRound size={14} aria-hidden /> Reset password</Button> : null}
 				<Menu align="end" width="w-48" trigger={({ toggle, buttonProps }) => <Button size="md" iconOnly onClick={toggle} aria-label="More" {...buttonProps}><MoreHorizontal size={14} /></Button>} items={[
 					{ key: 'copy', label: 'Copy email', onSelect: () => { navigator.clipboard?.writeText(member.email).catch(() => {}); toast('Email copied'); } },
-					...(member.status === 'Invited' ? [{ key: 'resend', label: 'Resend invite', onSelect: () => { void actions.resendInvite(member); } }] : []),
+					...(member.status === 'Invited' ? [{ key: 'resend', label: resendState(member, now).label, disabled: !resendState(member, now).ready, onSelect: () => { void actions.resendInvite(member); } }] : []),
 				]} />
 			</div>
+
+			{live && member.status === 'Invited' ? (
+				<p className="mt-3 rounded-sm bg-info-bg px-3 py-2 text-xs text-info-fg" role="note">
+					{member.inviteResendCount ? `Invitation resent ${member.inviteResendCount} time${member.inviteResendCount === 1 ? '' : 's'}. ` : 'Invitation emailed. '}
+					Not arrived? {CHECK_SPAM_HINT.replace('Ask them', `Ask ${member.name.split(' ')[0] || 'them'}`)}
+					{resendState(member, now).ready ? '' : ` You can resend in ${resendState(member, now).waitMin} min.`}
+				</p>
+			) : null}
 
 			{live ? (
 				<dl className="mt-4 divide-y divide-border text-[13px]">

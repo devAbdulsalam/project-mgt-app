@@ -41,6 +41,9 @@ export interface TeamMember {
 	/** For a client login: the company they belong to. */
 	clientId?: string;
 	clientName?: string;
+	/** Live, pending invitations: when the invite may be resent (10 min, then 30 min between sends). */
+	resendAvailableAt?: number;
+	inviteResendCount?: number;
 	lastActiveAt?: number;
 	joinedAt?: number;
 	invitedAt?: number;

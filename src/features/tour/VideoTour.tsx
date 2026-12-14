@@ -17,7 +17,7 @@ function Screen({ variant, beat }: { variant: ScreenVariant; beat: number }) {
 		return (
 			<div className="flex h-full flex-col items-center justify-center text-center text-white">
 				<span className="grid size-16 place-items-center rounded-full bg-white/10 text-3xl">{variant === 'welcome' ? '👋' : '🎉'}</span>
-				<b className="mt-4 text-2xl font-semibold">{variant === 'welcome' ? 'Ledge Desk' : 'You are ready'}</b>
+				<b className="mt-4 text-2xl font-semibold">{variant === 'welcome' ? 'Steamlog' : 'You are ready'}</b>
 				<span className="mt-1 text-sm text-on-dark-muted">{variant === 'welcome' ? 'Helpdesk · Field visits · Projects · Clients' : 'Try the clickable tour or start working'}</span>
 			</div>
 		);
@@ -129,7 +129,7 @@ function VideoPlayer() {
 			<div className="flex h-full w-full max-w-[1100px] flex-col overflow-hidden bg-[#0f1b21] text-white sm:h-auto sm:max-h-[92vh] sm:rounded-[16px]">
 				<div className="flex items-center gap-3 px-4 py-3 sm:px-5">
 					<span className="grid size-8 place-items-center rounded-full bg-brand-800 text-[13px] font-bold">LD</span>
-					<div className="min-w-0"><b className="block truncate text-sm">Ledge Desk · opening tour</b><span className="text-xs text-on-dark-muted">Chapter {chapter + 1} of {videoChapters.length} · {current.title}</span></div>
+					<div className="min-w-0"><b className="block truncate text-sm">Steamlog · opening tour</b><span className="text-xs text-on-dark-muted">Chapter {chapter + 1} of {videoChapters.length} · {current.title}</span></div>
 					<button type="button" onClick={finishVideo} className="ms-auto grid size-9 place-items-center rounded-full hover:bg-white/10" aria-label="Close video"><X size={20} /></button>
 				</div>
 

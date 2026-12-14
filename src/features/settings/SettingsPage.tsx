@@ -186,7 +186,7 @@ function General() {
 									})
 								}
 								leading={
-									<span className="text-[13px] text-t2">ledgedesk.app/</span>
+									<span className="text-[13px] text-t2">steamlog.app/</span>
 								}
 								className="font-semibold"
 								aria-label="Workspace slug"
@@ -2313,7 +2313,7 @@ function Api() {
 					<Input
 						value={hookUrl}
 						onChange={(e) => setHookUrl(e.target.value)}
-						placeholder="https://example.com/ledgedesk"
+						placeholder="https://example.com/steamlog"
 						className="h-9"
 						aria-label="Webhook URL"
 					/>

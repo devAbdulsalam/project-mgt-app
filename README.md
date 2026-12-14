@@ -1,6 +1,6 @@
-# Ledge Desk
+# Steamlog
 
-Ledge Desk is the web client for a ticketing and project management platform. It merges customer support tickets and internal project work into a single typed **Issue** model (task, bug, story, epic, sub-task, support request), so support agents and project teams work in one tool with shared workflows, SLAs, and reporting.
+Steamlog is the web client for a ticketing and project management platform. It merges customer support tickets and internal project work into a single typed **Issue** model (task, bug, story, epic, sub-task, support request), so support agents and project teams work in one tool with shared workflows, SLAs, and reporting.
 
 This repository contains the **front end only**. It currently runs against an in-browser mock database with seeded demo data, so you can explore every screen without a backend.
 
@@ -23,7 +23,7 @@ This repository contains the **front end only**. It currently runs against an in
 - **Knowledge base**: categories, search, public / internal / draft filter, create, edit, publish and delete articles, helpful votes, related articles.
 - **Reports**: service desk and projects reports with date range, client and region filters, compare toggle, CSV export and monthly scheduling.
 - **Settings**: 18 sections (general, branding, team and roles, billing, security and SSO, audit log, channels, SLA policies, ticket types, business hours, automation, CSAT, contract plans, invoicing, client portal, integrations, API keys and webhooks, NDPR export) with saved state.
-- **App tour**: after signup and on every sign-in (until completed or switched off) users choose between an opening video tour and a clickable tour, or skip. The video is a scripted, captioned player with 11 chapters; the clickable tour spotlights 25 steps across every section, navigating page to page, with keyboard control, chapter jumping and resume. Progress is kept in `localStorage` (`ledgedesk.tour`).
+- **App tour**: after signup and on every sign-in (until completed or switched off) users choose between an opening video tour and a clickable tour, or skip. The video is a scripted, captioned player with 11 chapters; the clickable tour spotlights 25 steps across every section, navigating page to page, with keyboard control, chapter jumping and resume. Progress is kept in `localStorage` (`steamlog.tour`).
 - **My account** (`/:org/me`): profile photo upload (resized client-side), personal details, display name for client replies, verified email and mobile, base location, languages, signature, security and password, two-step verification, availability and shifts, out of office, keyboard shortcuts. Mobile profile tab matches the engineer design.
 - **Responsive**: collapsible sidebar and top bar on desktop; app bar, drawer, and bottom tab bar on mobile.
 
@@ -60,8 +60,8 @@ nvm use 22
 1. **Clone the repository** (or download and extract the source).
 
    ```bash
-   git clone <repository-url> ledge-desk
-   cd ledge-desk
+   git clone <repository-url> steamlog
+   cd steamlog
    ```
 
 2. **Install dependencies.**
@@ -136,9 +136,9 @@ For other hosts (Netlify, Cloudflare Pages, nginx, S3 + CloudFront), configure a
 
 There is no backend yet. All state lives in a Zustand mock database (`src/mocks/db.ts`):
 
-- The database is persisted to `sessionStorage` under `ledgedesk.db`, so your edits survive a reload but reset when the tab closes.
-- The session is stored under `ledgedesk.session`.
-- UI preferences (sidebar state, view modes) are stored in `localStorage` under `ledgedesk.ui`.
+- The database is persisted to `sessionStorage` under `steamlog.db`, so your edits survive a reload but reset when the tab closes.
+- The session is stored under `steamlog.session`.
+- UI preferences (sidebar state, view modes) are stored in `localStorage` under `steamlog.ui`.
 
 To reset all demo data, close the tab or clear site storage in your browser dev tools.
 

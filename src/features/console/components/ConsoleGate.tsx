@@ -156,7 +156,7 @@ function NotAnOperator({ message }: { message: string }) {
 					onClick={() => (window.location.href = '/')}
 					block
 				>
-					Go to Ledge
+					Go to Steamlog
 				</Button>
 			</Card>
 		</ConsoleAuthBackdrop>

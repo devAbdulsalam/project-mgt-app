@@ -39,14 +39,14 @@ export function AuthShell({
 				}}
 			>
 				<div className="flex items-center">
-					<Link to="/" className="shrink-0" aria-label="Ledge Desk home">
+					<Link to="/" className="shrink-0" aria-label="Steamlog home">
 						<Wordmark light={true} />
 					</Link>
 					{badge ? <span className="ml-auto text-[11px]">{badge}</span> : null}
 				</div>
 				<div className="mt-auto mb-8 max-w-[480px]">{panel}</div>
 				<div className="text-[11px] ">
-					{footer ?? '© 2026 Ledge Desk · NDPR compliant · SOC 2 Type II'}
+					{footer ?? '© 2026 Steamlog · NDPR compliant · SOC 2 Type II'}
 				</div>
 				<TicketWatermark />
 			</aside>

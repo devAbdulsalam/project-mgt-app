@@ -330,7 +330,7 @@ export interface VideoChapter {
 export const videoChapters: VideoChapter[] = [
 	{
 		id: 'welcome',
-		title: 'Welcome to Ledge Desk',
+		title: 'Welcome to Steamlog',
 		seconds: 14,
 		screen: 'welcome',
 		captions: [

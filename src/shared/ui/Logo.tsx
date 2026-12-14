@@ -41,7 +41,7 @@ export function Wordmark({
 						light ? 'text-white' : 'text-t1',
 					)}
 				>
-					Ledge Desk
+					Steamlog
 				</b>
 				{sub ? (
 					<span

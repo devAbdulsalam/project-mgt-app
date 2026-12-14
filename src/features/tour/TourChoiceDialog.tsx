@@ -20,7 +20,7 @@ export function TourChoiceDialog() {
 	const minutes = Math.round(videoTotalSeconds / 60);
 
 	return (
-		<Dialog open={open} onClose={exit} width="max-w-[720px]" title={undefined} header={<span className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} className="text-brand-600" aria-hidden /> Welcome to Ledge Desk</span>}>
+		<Dialog open={open} onClose={exit} width="max-w-[720px]" title={undefined} header={<span className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} className="text-brand-600" aria-hidden /> Welcome to Steamlog</span>}>
 			<div className="px-5 py-6 sm:px-8">
 				<h2 className="text-2xl font-semibold">How would you like to learn the app, {firstName}?</h2>
 				<p className="mt-1.5 text-[13px] text-t2">Both cover the helpdesk, field visits, projects, clients, reports and settings. You can stop any time and pick up later from the help menu.</p>

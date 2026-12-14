@@ -186,7 +186,7 @@ export function ConsoleSecurityPage() {
 
 			{phase === 'scanning' && draft ? (				<Card className="max-w-[620px] p-7">
 					<h2 className="text-base font-semibold text-t1">Scan this with your authenticator</h2>
-					<p className="mt-1.5 text-[13px] text-t2">It should appear as an entry called Ledge.</p>
+					<p className="mt-1.5 text-[13px] text-t2">It should appear as an entry called Steamlog.</p>
 
 					<div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-start">
 						<div className="mx-auto sm:mx-0">

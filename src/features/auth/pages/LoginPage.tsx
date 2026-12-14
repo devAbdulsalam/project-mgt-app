@@ -19,7 +19,9 @@ import {
 } from '@/shared/ui';
 import { AuthError, useAuthStore } from '@/shared/lib/auth-store';
 import { demoAccounts, orgs } from '@/mocks/data';
+import { toast } from '@/shared/lib/toast-store';
 import { PasswordInput } from '../components/PasswordInput';
+import { describeAuthError } from '../lib/auth-errors';
 import { AuthHeading, FormError } from '../components/AuthHeading';
 
 const schema = z.object({
@@ -62,21 +64,23 @@ export function LoginPage() {
 				return;
 			}
 
-			const org = useAuthStore.getState().org;
+			const { org, user } = useAuthStore.getState();
+			const firstName = user?.name.split(' ')[0];
+			toast(firstName ? `Welcome back, ${firstName}` : 'Welcome back', { tone: 'success' });
 			if (redirect) navigate({ to: redirect });
 			else if (org) navigate({ to: '/$org/dashboard', params: { org: org.slug }, search: {} });
 			else navigate({ to: '/signup/workspace' });
 		} catch (e) {
-			if (e instanceof AuthError && e.field && e.field !== 'code')
-				form.setError(e.field, { message: e.message });
+			if (e instanceof AuthError && (e.field === 'email' || e.field === 'password'))
+				form.setError(e.field, { message: e.message }, { shouldFocus: true });
 			else
-				setFormError(e instanceof Error ? e.message : 'Something went wrong');
+				setFormError(e instanceof AuthError ? e.message : describeAuthError(e, "We couldn't sign you in. Try again.").message);
 		}
 	});
 
 	return (
 		<AuthShell
-			footer="© 2026 Ledge Desk · SOC 2 Type II · Data hosted in Lagos"
+			footer="© 2026 Steamlog · SOC 2 Type II · Data hosted in Lagos"
 			panel={
 				<>
 					<PanelHeadline title="Support tickets and project work, in one calm place.">
@@ -116,9 +120,9 @@ export function LoginPage() {
 			<SsoButton
 				provider="google"
 				onClick={() =>
-					setFormError(
-						'Google Workspace sign-in is not wired up in the demo. Use email and password.',
-					)
+					toast('Google sign-in is coming soon', {
+						description: 'For now, sign in with your work email and password.',
+					})
 				}
 			>
 				Continue with Google Workspace

@@ -6,7 +6,8 @@
 // The backend speaks snake_case (its DECISIONS.md D3); the app's domain types
 // are camelCase. This file is the boundary where that is translated for auth.
 
-import { api, ApiError, fieldMessage } from '@/api';
+import { api, ApiError } from '@/api';
+import { describeAuthError, type AuthErrorKind, type AuthField } from './lib/auth-errors';
 import type { Org, User, Role } from '@/mocks/data';
 import { refreshSession } from '@/api/session';
 import { useTokenStore } from '@/shared/lib/token-store';
@@ -123,36 +124,9 @@ export async function fetchMe(): Promise<Session> {
 }
 
 /** Turns a problem+json response into the message the form should show. */
-export function messageFor(err: unknown, fallback: string): { message: string; field?: 'email' | 'password' | 'code' } {
-	if (!(err instanceof ApiError)) return { message: fallback };
-
-	switch (err.code) {
-		case 'invalid_credentials':
-			return { message: 'That email or password is not right.', field: 'password' };
-		case 'account_locked':
-			return { message: 'Too many failed attempts. Try again in a few minutes.', field: 'password' };
-		case 'account_disabled':
-			return { message: 'That account has been deactivated. Ask an administrator to restore it.' };
-		case 'too_many_attempts':
-			return { message: 'Too many attempts on that code. Ask for a new one.', field: 'code' };
-		case 'invalid_code':
-			return { message: 'That code is not right.', field: 'code' };
-		case 'code_expired':
-			return { message: 'That code has expired. Ask for a new one.', field: 'code' };
-		case 'rate_limited':
-			return { message: 'Too many attempts. Try again shortly.' };
-		case 'email_taken':
-			return { message: 'An account with that email already exists.', field: 'email' };
-		case 'validation_failed':
-			// The server names the field it rejected; show that rather than a
-			// generic message the form cannot attach to an input.
-			return {
-				message: fieldMessage(err, 'password') ?? fieldMessage(err, 'email') ?? fieldMessage(err, 'name') ?? (err.message || fallback),
-				field: err.fieldErrors.password ? 'password' : err.fieldErrors.email ? 'email' : undefined,
-			};
-		default:
-			return { message: err.message || fallback };
-	}
+export function messageFor(err: unknown, fallback: string): { message: string; field?: AuthField; kind: AuthErrorKind } {
+	const { message, field, kind } = describeAuthError(err, fallback);
+	return { message, field, kind };
 }
 
 /**

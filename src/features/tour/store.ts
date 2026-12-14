@@ -62,7 +62,7 @@ export const useTourStore = create<TourState>()(
 			reset: () => set({ status: 'idle', stepIndex: 0, maxStep: 0, completedAt: undefined, videoWatchedAt: undefined, dismissedAt: undefined, promptShown: false, dontShowAgain: false }),
 		}),
 		{
-			name: 'ledgedesk.tour',
+			name: 'steamlog.tour',
 			partialize: (s) => ({ stepIndex: s.stepIndex, maxStep: s.maxStep, completedAt: s.completedAt, videoWatchedAt: s.videoWatchedAt, dismissedAt: s.dismissedAt, promptShown: s.promptShown, dontShowAgain: s.dontShowAgain }),
 		},
 	),

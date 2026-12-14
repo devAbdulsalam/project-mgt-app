@@ -21,7 +21,8 @@ export const useToastStore = create<ToastState>()((set, get) => ({
 	push: (t) => {
 		const id = ++seq;
 		set({ toasts: [...get().toasts, { ...t, id }] });
-		setTimeout(() => get().dismiss(id), 4500);
+		// Errors usually say what to do next, which takes longer to read.
+		setTimeout(() => get().dismiss(id), t.tone === 'danger' ? 7000 : 4500);
 	},
 	dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }));

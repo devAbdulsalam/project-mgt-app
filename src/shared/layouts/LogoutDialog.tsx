@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
 import { Avatar, Button, Dialog } from '@/shared/ui';
 import { useAuthStore } from '@/shared/lib/auth-store';
+import { toast } from '@/shared/lib/toast-store';
 
 /**
  * Confirmation step in front of every sign-out entry point, so a stray tap on
@@ -18,6 +19,7 @@ export function LogoutDialog({ open, onClose, onDone }: { open: boolean; onClose
 		onDone?.();
 		logout();
 		navigate({ to: '/login', search: {} });
+		toast("You've signed out", { tone: 'success', description: 'See you next time.' });
 	};
 
 	return (

@@ -10,6 +10,8 @@ import { useLiveApi } from '@/shared/lib/live-api';
 import { cn } from '@/shared/lib/cn';
 import { inviteBases, inviteRoles, plans } from '@/mocks/data';
 import { AuthHeading, FormError } from '../components/AuthHeading';
+import { describeAuthError } from '../lib/auth-errors';
+import { toast } from '@/shared/lib/toast-store';
 import { SIGNUP_STEPS } from '../lib/steps';
 
 const inviteSchema = z.object({
@@ -74,14 +76,16 @@ export function SignupTeamPage() {
 			// act on them — the dashboard has no record of an invite never sent.
 			const failed = outcome.invites.filter((i) => !i.ok);
 			if (failed.length) {
-				setError(`${failed.map((f) => f.email).join(', ')} could not be invited. ${failed[0]!.message ?? ''}`.trim());
+				const sentOk = outcome.invites.length - failed.length;
+				if (sentOk) toast(`${sentOk} invitation${sentOk === 1 ? '' : 's'} sent`, { tone: 'success' });
+				setError(`We couldn't invite ${failed.map((f) => f.email).join(', ')}. ${failed[0]!.message ?? ''} Fix the address or skip for now. You can invite people later from Settings.`.replace(/\s+/g, ' ').trim());
 				return;
 			}
 
 			const sent = outcome.invites.length;
 			navigate({ to: '/$org/dashboard', params: { org: outcome.org.slug }, replace: true, search: { welcome: skip ? undefined : sent || inviteCount, tour: 'choice' } });
 		} catch (e) {
-			setError(e instanceof Error ? e.message : 'Something went wrong');
+			setError(describeAuthError(e, "We couldn't finish setting up. Try again.").message);
 		} finally {
 			setBusy(false);
 		}
@@ -140,13 +144,18 @@ export function SignupTeamPage() {
 						<button type="button" className="flex items-center gap-1.5 hover:underline" onClick={() => append({ email: '', role: 'Support agent', base: inviteBases[0]! })}>
 							<Plus size={13} aria-hidden /> Add another
 						</button>
-						<button type="button" className="flex items-center gap-1.5 hover:underline" onClick={() => setError('CSV import is not available in the demo.')}>
+						<button type="button" className="flex items-center gap-1.5 hover:underline" onClick={() => toast('CSV import is coming soon', { description: 'For now, add people one at a time.' })}>
 							<Download size={13} aria-hidden /> Import CSV
 						</button>
 						<button
 							type="button"
 							className="flex items-center gap-1.5 hover:underline"
-							onClick={() => navigator.clipboard?.writeText(`https://ledgedesk.app/invite/${draft.slug || 'workspace'}`).catch(() => {})}
+							onClick={() =>
+								navigator.clipboard
+									?.writeText(`https://steamlog.app/invite/${draft.slug || 'workspace'}`)
+									.then(() => toast('Invite link copied', { tone: 'success' }))
+									.catch(() => toast("Couldn't copy the link", { tone: 'danger', description: 'Your browser blocked clipboard access.' }))
+							}
 						>
 							<Link2 size={13} aria-hidden /> Copy invite link
 						</button>

@@ -12,6 +12,7 @@ import { PasswordInput, PasswordStrengthMeter } from '../components/PasswordInpu
 import { passwordField } from '../lib/password-policy';
 import { SIGNUP_STEPS } from '../lib/steps';
 import { AuthHeading, FormError } from '../components/AuthHeading';
+import { describeAuthError } from '../lib/auth-errors';
 
 const schema = z.object({
 	firstName: z.string().trim().min(1, 'Enter your first name'),
@@ -73,10 +74,10 @@ export function SignupPage() {
 			await registerAccount(v.password);
 			navigate({ to: '/signup/verify' });
 		} catch (e) {
-			if (e instanceof AuthError && e.field && e.field !== 'code') {
-				form.setError(e.field, { message: e.message });
+			if (e instanceof AuthError && (e.field === 'email' || e.field === 'password')) {
+				form.setError(e.field, { message: e.message }, { shouldFocus: true });
 			} else {
-				setFormError(e instanceof Error ? e.message : 'Something went wrong');
+				setFormError(e instanceof AuthError ? e.message : describeAuthError(e, "We couldn't create your account. Try again.").message);
 			}
 		} finally {
 			setBusy(false);

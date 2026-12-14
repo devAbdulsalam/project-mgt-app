@@ -120,7 +120,7 @@ export function getDashboardData(range: Range, tickets: Ticket[], now: number): 
 
 export function dashboardCsv(data: DashboardData, range: Range): (string | number)[][] {
 	return [
-		['Ledge Desk dashboard export', rangeLabels[range], new Date().toISOString()],
+		['Steamlog dashboard export', rangeLabels[range], new Date().toISOString()],
 		[],
 		['KPI', 'Value', 'Trend'],
 		...data.kpis.map((k) => [k.label, `${k.value}${k.suffix ?? ''}`, k.trend?.label ?? k.note ?? '']),

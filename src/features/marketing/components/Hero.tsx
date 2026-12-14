@@ -15,7 +15,7 @@ export function Hero() {
 
 			<div className="mx-auto max-w-[1200px] text-center">
 				<Reveal as="h1" className="mx-auto max-w-[920px] text-[34px] leading-[1.08] font-semibold tracking-[-0.025em] text-t1 sm:text-[48px] lg:text-[60px]">
-					<span className="text-brand-600">Ledge Desk</span> <AvatarStack /> One desk for
+					<span className="text-brand-600">Steamlog</span> <AvatarStack /> One desk for
 					<br className="hidden sm:block" /> support, field work &amp; projects
 				</Reveal>
 				<Reveal as="p" delay={100} className="mx-auto mt-5 max-w-[580px] text-[15px] leading-relaxed text-t2 sm:text-[16px]">

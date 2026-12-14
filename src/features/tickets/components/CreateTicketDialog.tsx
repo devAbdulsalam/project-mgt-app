@@ -3,7 +3,15 @@ import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronDown, Lock, Paperclip, Plus, Shield, X } from 'lucide-react';
+import {
+	AlertTriangle,
+	ChevronDown,
+	Lock,
+	Paperclip,
+	Plus,
+	Shield,
+	X,
+} from 'lucide-react';
 import {
 	Button,
 	Checkbox,
@@ -123,7 +131,7 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-const DRAFT_KEY = 'ledgedesk.ticketDraft';
+const DRAFT_KEY = 'steamlog.ticketDraft';
 
 export function CreateTicketDialog({
 	open,
@@ -243,11 +251,17 @@ export function CreateTicketDialog({
 	const project = projects.find((p) => p.key === projectKey);
 	// Admins and the project's lead hand work to anyone on the team; everyone
 	// else can take it themselves or leave it for triage.
-	const canAssignAnyone = who.isAdmin || (!!project && project.leadId === who.userId);
+	const canAssignAnyone =
+		who.isAdmin || (!!project && project.leadId === who.userId);
 	const memberChoices = useMemo(() => {
 		const all = live
 			? (memberQuery.data ?? [])
-					.filter((m) => m.role !== 'client' && m.status !== 'deactivated' && m.status !== 'suspended')
+					.filter(
+						(m) =>
+							m.role !== 'client' &&
+							m.status !== 'deactivated' &&
+							m.status !== 'suspended',
+					)
 					.map((m) => ({ id: m.id, name: m.name }))
 			: team.filter((m) => m.id !== 'u_amr');
 		if (canAssignAnyone) return all;
@@ -259,8 +273,14 @@ export function CreateTicketDialog({
 			live
 				? (epicQuery.data ?? [])
 						.filter((e) => e.status !== 'Done')
-						.map((e) => ({ id: e.id, name: e.name, projectKey: e.key.split('-')[0] }))
-				: epics.filter((e) => e.projectKey === projectKey && e.status !== 'Done'),
+						.map((e) => ({
+							id: e.id,
+							name: e.name,
+							projectKey: e.key.split('-')[0],
+						}))
+				: epics.filter(
+						(e) => e.projectKey === projectKey && e.status !== 'Done',
+					),
 		[live, epicQuery.data, projectKey],
 	);
 	const clientId = useWatch({ control, name: 'clientId' });
@@ -427,12 +447,15 @@ export function CreateTicketDialog({
 	const projectEpics = epicChoices;
 	const typeChoices = who.isClient ? types.filter((t) => t !== 'epic') : types;
 
-	const parentPending = live && (parentQuery.isPending || (!who.isClient && epicQuery.isPending));
+	const parentPending =
+		live && (parentQuery.isPending || (!who.isClient && epicQuery.isPending));
 	const parentField = (
 		<Field label="Parent / Epic" hint="an existing ticket in this project">
 			{(id) => (
 				<Select id={id} {...register('parent')} disabled={parentPending}>
-					<option value="">{parentPending ? 'Loading tickets…' : 'None'}</option>
+					<option value="">
+						{parentPending ? 'Loading tickets…' : 'None'}
+					</option>
 					{projectEpics.length ? (
 						<optgroup label="Epics">
 							{projectEpics.map((e) => (
@@ -580,7 +603,9 @@ export function CreateTicketDialog({
 									>
 										<Lock size={13} className="text-t3" aria-hidden />
 										<span className="truncate">
-											{project ? `${project.name} (${project.key})` : defaultProjectKey}
+											{project
+												? `${project.name} (${project.key})`
+												: defaultProjectKey}
 										</span>
 									</div>
 								) : (
@@ -619,7 +644,9 @@ export function CreateTicketDialog({
 							parentField
 						)}
 					</div>
-					{isService && !who.isClient ? <div className="grid gap-3.5 sm:grid-cols-2">{parentField}</div> : null}
+					{isService && !who.isClient ? (
+						<div className="grid gap-3.5 sm:grid-cols-2">{parentField}</div>
+					) : null}
 
 					<Field
 						label="Summary"
@@ -667,56 +694,56 @@ export function CreateTicketDialog({
 					</Field>
 
 					{who.isClient ? null : (
-					<div className="grid gap-3.5 sm:grid-cols-2">
-						{isService ? (
-							<Field label="Asset">
-								{(id) => (
-									<Input
-										id={id}
-										placeholder="e.g. FortiGate 60F · AH-NET-0007"
-										{...register('asset')}
-									/>
-								)}
-							</Field>
-						) : (
-							<Field label="Sprint">
-								{(id) => (
-									<Select id={id} {...register('sprint')}>
-										<option value="">None</option>
-										{project?.sprint ? (
-											<option>{project.sprint.name}</option>
-										) : null}
-										<option>Sprint 25</option>
-										<option>Backlog</option>
-									</Select>
-								)}
-							</Field>
-						)}
-						{isService ? (
-							<Field label="Impact">
-								{(id) => (
-									<Select id={id} {...register('impact')}>
-										<option value="">Choose impact</option>
-										{impacts.map((i) => (
-											<option key={i}>{i}</option>
-										))}
-									</Select>
-								)}
-							</Field>
-						) : (
-							<Field label="Story points">
-								{(id) => (
-									<Input
-										id={id}
-										type="number"
-										min={0}
-										placeholder="e.g. 3"
-										{...register('storyPoints')}
-									/>
-								)}
-							</Field>
-						)}
-					</div>
+						<div className="grid gap-3.5 sm:grid-cols-2">
+							{isService ? (
+								<Field label="Asset">
+									{(id) => (
+										<Input
+											id={id}
+											placeholder="e.g. FortiGate 60F · AH-NET-0007"
+											{...register('asset')}
+										/>
+									)}
+								</Field>
+							) : (
+								<Field label="Sprint">
+									{(id) => (
+										<Select id={id} {...register('sprint')}>
+											<option value="">None</option>
+											{project?.sprint ? (
+												<option>{project.sprint.name}</option>
+											) : null}
+											<option>Sprint 25</option>
+											<option>Backlog</option>
+										</Select>
+									)}
+								</Field>
+							)}
+							{isService ? (
+								<Field label="Impact">
+									{(id) => (
+										<Select id={id} {...register('impact')}>
+											<option value="">Choose impact</option>
+											{impacts.map((i) => (
+												<option key={i}>{i}</option>
+											))}
+										</Select>
+									)}
+								</Field>
+							) : (
+								<Field label="Story points">
+									{(id) => (
+										<Input
+											id={id}
+											type="number"
+											min={0}
+											placeholder="e.g. 3"
+											{...register('storyPoints')}
+										/>
+									)}
+								</Field>
+							)}
+						</div>
 					)}
 
 					<Field label="Attachments">
@@ -724,7 +751,7 @@ export function CreateTicketDialog({
 							<div>
 								<div
 									className={cn(
-										'rounded-[10px] border border-dashed px-4 py-5 text-center text-[13px] text-t2 transition-colors',
+										'rounded-[10px] border border-dashed  text-center text-[13px] text-t2 transition-colors pb-2',
 										dragging
 											? 'border-brand-600 bg-info-bg'
 											: 'border-border-strong',
@@ -740,28 +767,32 @@ export function CreateTicketDialog({
 										uploads.add(e.dataTransfer.files);
 									}}
 								>
-									<Paperclip
-										size={18}
-										className="mx-auto mb-1.5 text-t3"
-										aria-hidden
-									/>
-									Drop files or{' '}
-									<label className="cursor-pointer text-brand-600 hover:underline">
-										browse
-										<input
-											id={id}
-											type="file"
-											multiple
-											className="sr-only"
-											accept={uploads.policy.extensions
-												.map((e) => `.${e}`)
-												.join(',')}
-											onChange={(e) => {
-												uploads.add(e.target.files ?? []);
-												// Cleared so choosing the same file twice still fires.
-												e.target.value = '';
-											}}
+									<label className="cursor-pointer  px-4 py-5">
+										<Paperclip
+											size={18}
+											className="mx-auto mb-1.5 text-t3"
+											aria-hidden
 										/>
+										<span className="text-brand-600">
+											Drop files or { }
+											<span className=" hover:underline">
+												browse
+												<input
+													id={id}
+													type="file"
+													multiple
+													className="sr-only"
+													accept={uploads.policy.extensions
+														.map((e) => `.${e}`)
+														.join(',')}
+													onChange={(e) => {
+														uploads.add(e.target.files ?? []);
+														// Cleared so choosing the same file twice still fires.
+														e.target.value = '';
+													}}
+												/>
+											</span>
+										</span>
 									</label>{' '}
 									{/* Read from the API's upload policy, not hard-coded here. */}
 									· up to {formatBytes(uploads.policy.maxBytes)} ·{' '}
@@ -783,7 +814,13 @@ export function CreateTicketDialog({
 											>
 												{(() => {
 													const Icon = ATTACHMENT_ICON[f.kind] ?? Paperclip;
-													return <Icon size={16} className="shrink-0 text-t3" aria-hidden />;
+													return (
+														<Icon
+															size={16}
+															className="shrink-0 text-t3"
+															aria-hidden
+														/>
+													);
 												})()}
 												<span className="min-w-0 flex-1">
 													<span className="flex items-center gap-1.5">
@@ -851,7 +888,9 @@ export function CreateTicketDialog({
 										<button
 											type="button"
 											className="rounded-full p-0.5 text-t3 hover:bg-muted hover:text-t1"
-											onClick={() => setRelated((r) => r.filter((x) => x.id !== t.id))}
+											onClick={() =>
+												setRelated((r) => r.filter((x) => x.id !== t.id))
+											}
 											aria-label={`Remove ${t.key}`}
 										>
 											<X size={11} />
@@ -864,15 +903,26 @@ export function CreateTicketDialog({
 										side="bottom"
 										header="Link an existing ticket"
 										exclude={related.map((t) => t.key)}
-										onPick={(t) => setRelated((r) => (r.some((x) => x.id === t.id) ? r : [...r, t]))}
+										onPick={(t) =>
+											setRelated((r) =>
+												r.some((x) => x.id === t.id) ? r : [...r, t],
+											)
+										}
 										trigger={({ toggle, buttonProps }) => (
-											<Button size="sm" variant="ghost" onClick={toggle} {...buttonProps}>
+											<Button
+												size="sm"
+												variant="ghost"
+												onClick={toggle}
+												{...buttonProps}
+											>
 												<Plus size={13} aria-hidden /> Add ticket
 											</Button>
 										)}
 									/>
 								) : (
-									<span className="text-xs text-t3">Available with live data.</span>
+									<span className="text-xs text-t3">
+										Available with live data.
+									</span>
 								)}
 							</div>
 						)}
@@ -897,52 +947,56 @@ export function CreateTicketDialog({
 					</Field>
 					{who.isClient ? (
 						<p className="rounded-sm bg-info-bg px-3 py-2 text-xs text-info-fg">
-							The support team picks up and assigns your ticket. You'll be notified when it's completed.
+							The support team picks up and assigns your ticket. You'll be
+							notified when it's completed.
 						</p>
 					) : null}
 					{who.isClient ? null : (
-					<Field label="Assignee" hint={canAssignAnyone ? undefined : '(you or unassigned)'}>
-						{(id) => (
-							<>
-								<Select id={id} {...register('assigneeId')}>
-									<option value="">Unassigned</option>
-									{memberChoices.map((m) => (
-										<option key={m.id} value={m.id}>
-											{m.name}
-										</option>
-									))}
-								</Select>
-								{suggested ? (
-									<button
-										type="button"
-										className="mt-1.5 text-xs text-brand-600 hover:underline"
-										onClick={() =>
-											setValue('assigneeId', suggested.id, {
-												shouldDirty: true,
-											})
-										}
-									>
-										Suggested: {suggested.name} · on-call for{' '}
-										{client?.sites[0]?.split(' ')[0]}
-									</button>
-								) : null}
-							</>
-						)}
-					</Field>
+						<Field
+							label="Assignee"
+							hint={canAssignAnyone ? undefined : '(you or unassigned)'}
+						>
+							{(id) => (
+								<>
+									<Select id={id} {...register('assigneeId')}>
+										<option value="">Unassigned</option>
+										{memberChoices.map((m) => (
+											<option key={m.id} value={m.id}>
+												{m.name}
+											</option>
+										))}
+									</Select>
+									{suggested ? (
+										<button
+											type="button"
+											className="mt-1.5 text-xs text-brand-600 hover:underline"
+											onClick={() =>
+												setValue('assigneeId', suggested.id, {
+													shouldDirty: true,
+												})
+											}
+										>
+											Suggested: {suggested.name} · on-call for{' '}
+											{client?.sites[0]?.split(' ')[0]}
+										</button>
+									) : null}
+								</>
+							)}
+						</Field>
 					)}
 					{who.isClient ? null : (
-					<Field
-						label="Reporter"
-						hint={isService ? '(client contact)' : undefined}
-					>
-						{(id) => (
-							<Input
-								id={id}
-								placeholder={client?.contactName || actor.name}
-								{...register('reporterName')}
-							/>
-						)}
-					</Field>
+						<Field
+							label="Reporter"
+							hint={isService ? '(client contact)' : undefined}
+						>
+							{(id) => (
+								<Input
+									id={id}
+									placeholder={client?.contactName || actor.name}
+									{...register('reporterName')}
+								/>
+							)}
+						</Field>
 					)}
 					<Field label="Labels" hint="comma separated">
 						{(id) => (

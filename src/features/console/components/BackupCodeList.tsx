@@ -23,11 +23,11 @@ export function BackupCodeList({ codes, className, compact }: { codes: string[];
 		// Built by hand rather than via Blob + object URL: the URL has to be
 		// revoked or the blob stays alive for the life of the document, which for
 		// a file full of working credentials is not a thing to leave lying around.
-		const blob = new Blob([`Ledge console recovery codes\nGenerated ${new Date().toISOString()}\n\n${text}\n`], { type: 'text/plain' });
+		const blob = new Blob([`Steamlog console recovery codes\nGenerated ${new Date().toISOString()}\n\n${text}\n`], { type: 'text/plain' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = 'ledge-recovery-codes.txt';
+		a.download = 'steamlog-recovery-codes.txt';
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);

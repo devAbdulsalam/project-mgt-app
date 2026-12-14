@@ -3,7 +3,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-const STORAGE_KEY = 'ledgedesk.live-api';
+const STORAGE_KEY = 'steamlog.live-api';
 
 function initialValue(): boolean {
 	if (import.meta.env.VITE_USE_LIVE_API === '1') return true;

@@ -13,6 +13,8 @@ import { users } from '@/mocks/data';
 import { AuthHeading, FormError } from '../components/AuthHeading';
 import { useCountdown } from '../hooks/useCountdown';
 import { useTourStore } from '@/features/tour/store';
+import { toast } from '@/shared/lib/toast-store';
+import { describeAuthError } from '../lib/auth-errors';
 
 export function LoginOtpPage() {
 	const navigate = useNavigate();
@@ -23,6 +25,7 @@ export function LoginOtpPage() {
 	const [code, setCode] = useState('');
 	const [error, setError] = useState<string>();
 	const [busy, setBusy] = useState(false);
+	const [resending, setResending] = useState(false);
 	const expires = useCountdown(10 * 60);
 	const resend = useCountdown(42);
 
@@ -41,6 +44,8 @@ export function LoginOtpPage() {
 		try {
 			const org = await verifyOtp(code);
 			useTourStore.getState().flagLogin();
+			const firstName = useAuthStore.getState().user?.name.split(' ')[0];
+			toast(firstName ? `Welcome back, ${firstName}` : "You're signed in", { tone: 'success' });
 
 			// No workspace yet: the authed guard sends them on to answer an
 			// invitation or create one, so there is nowhere to pass params for.
@@ -55,10 +60,30 @@ export function LoginOtpPage() {
 				replace: true,
 			});
 		} catch (e) {
-			setError(e instanceof AuthError ? e.message : 'Something went wrong');
+			setError(e instanceof AuthError ? e.message : describeAuthError(e, "We couldn't verify that code. Try again.").message);
+			// A dead code can only be fixed with a new one: offer it now, not in 42s.
+			if (e instanceof AuthError && e.kind === 'code_dead') resend.skip();
 			setCode('');
 		} finally {
 			setBusy(false);
+		}
+	};
+
+	const requestNewCode = async () => {
+		if (resending) return;
+		setResending(true);
+		setError(undefined);
+		try {
+			await resendOtp();
+			resend.reset();
+			expires.reset();
+			setCode('');
+			toast('New code sent', { tone: 'success', description: 'Use the newest code. Earlier ones no longer work.' });
+		} catch (e) {
+			const info = describeAuthError(e, "We couldn't send a new code. Try again in a moment.");
+			toast(info.title, { tone: 'danger', description: info.message });
+		} finally {
+			setResending(false);
 		}
 	};
 
@@ -108,13 +133,11 @@ export function LoginOtpPage() {
 					) : (
 						<button
 							type="button"
-							className="font-semibold text-brand-600 hover:underline"
-							onClick={async () => {
-								await resendOtp();
-								resend.reset();
-							}}
+							className="font-semibold text-brand-600 hover:underline disabled:opacity-60"
+							disabled={resending}
+							onClick={requestNewCode}
 						>
-							Resend via WhatsApp
+							{resending ? 'Sending…' : 'Resend via WhatsApp'}
 						</button>
 					)}
 				</div>

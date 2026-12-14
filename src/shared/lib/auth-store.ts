@@ -4,12 +4,16 @@ import { demoAccounts, orgs, users, DEMO_OTP, type Org, type User } from '@/mock
 import { sleep } from './format';
 import { isLiveApi } from './live-api';
 import * as live from '@/features/auth/live';
+import type { AuthErrorKind, AuthField } from '@/features/auth/lib/auth-errors';
 
 export class AuthError extends Error {
-	field?: 'email' | 'password' | 'code';
-	constructor(message: string, field?: 'email' | 'password' | 'code') {
+	field?: AuthField;
+	/** What went wrong, for screens that react to it (e.g. offer a new code at once). */
+	kind?: AuthErrorKind;
+	constructor(message: string, field?: AuthField, kind?: AuthErrorKind) {
 		super(message);
 		this.field = field;
+		this.kind = kind;
 	}
 }
 
@@ -155,8 +159,8 @@ export const useAuthStore = create<AuthState>()(
 						set({ pendingLogin: { userId: '', orgId: '', phone: result.phone, remember, email: email.trim() } });
 						return { requiresOtp: true, phone: result.phone };
 					} catch (err) {
-						const { message, field } = live.messageFor(err, 'We could not sign you in.');
-						throw new AuthError(message, field);
+						const { message, field, kind } = live.messageFor(err, 'We could not sign you in.');
+						throw new AuthError(message, field, kind);
 					}
 				}
 
@@ -180,15 +184,15 @@ export const useAuthStore = create<AuthState>()(
 						return org;
 					} catch (err) {
 						if (err instanceof AuthError) throw err;
-						const { message, field } = live.messageFor(err, 'We could not verify that code.');
-						throw new AuthError(message, field);
+						const { message, field, kind } = live.messageFor(err, 'We could not verify that code.');
+						throw new AuthError(message, field, kind);
 					}
 				}
 
 				await sleep(LATENCY);
 				const pending = get().pendingLogin;
 				if (!pending) throw new AuthError('Your sign-in session expired. Please sign in again.');
-				if (code !== DEMO_OTP) throw new AuthError(`That code is not right. For the demo, use ${DEMO_OTP}.`, 'code');
+				if (code !== DEMO_OTP) throw new AuthError(`That code is not right. For the demo, use ${DEMO_OTP}.`, 'code', 'invalid');
 				const user = users.find((u) => u.id === pending.userId)!;
 				const org = orgs.find((o) => o.id === pending.orgId)!;
 				// Users in the demo who belong to more than one org get the switcher.
@@ -247,8 +251,8 @@ export const useAuthStore = create<AuthState>()(
 					try {
 						await live.signup({ email: d.email, name, password, phone: d.phone || undefined });
 					} catch (err) {
-						const { message, field } = live.messageFor(err, 'We could not create your account.');
-						throw new AuthError(message, field);
+						const { message, field, kind } = live.messageFor(err, 'We could not create your account.');
+						throw new AuthError(message, field, kind);
 					}
 
 					// The code that confirms the address goes out straight away, so the
@@ -295,8 +299,8 @@ export const useAuthStore = create<AuthState>()(
 						});
 						return session.org ?? org;
 					} catch (err) {
-						const { message, field } = live.messageFor(err, 'We could not create your workspace.');
-						throw new AuthError(message, field);
+						const { message, field, kind } = live.messageFor(err, 'We could not create your workspace.');
+						throw new AuthError(message, field, kind);
 					}
 				}
 
@@ -352,13 +356,13 @@ export const useAuthStore = create<AuthState>()(
 						});
 						return session.org;
 					} catch (err) {
-						const { message, field } = live.messageFor(err, 'We could not verify that code.');
-						throw new AuthError(message, field);
+						const { message, field, kind } = live.messageFor(err, 'We could not verify that code.');
+						throw new AuthError(message, field, kind);
 					}
 				}
 
 				await sleep(LATENCY);
-				if (code !== DEMO_OTP) throw new AuthError(`That code is not right. For the demo, use ${DEMO_OTP}.`, 'code');
+				if (code !== DEMO_OTP) throw new AuthError(`That code is not right. For the demo, use ${DEMO_OTP}.`, 'code', 'invalid');
 				set({ signup: { ...get().signup, phoneVerified: true } });
 				return null;
 			},
@@ -409,7 +413,7 @@ export const useAuthStore = create<AuthState>()(
 			},
 		}),
 		{
-			name: 'ledgedesk.session',
+			name: 'steamlog.session',
 			storage: createJSONStorage(() => localStorage),
 			partialize: (s) => ({ status: s.status, user: s.user, org: s.org, availableOrgs: s.availableOrgs, permissions: s.permissions, pendingInvitations: s.pendingInvitations, signup: s.signup, pendingLogin: s.pendingLogin }),
 		},

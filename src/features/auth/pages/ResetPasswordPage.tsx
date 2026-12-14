@@ -1,11 +1,14 @@
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { LinkIcon } from 'lucide-react';
 import { AuthShell, PanelHeadline } from '@/shared/layouts/AuthShell';
 import { Button, Field } from '@/shared/ui';
-import { ApiError } from '@/api';
+import { toast } from '@/shared/lib/toast-store';
 import { authApi } from '../api';
+import { describeAuthError } from '../lib/auth-errors';
 import {
 	PasswordInput,
 	PasswordStrengthMeter,
@@ -32,22 +35,77 @@ export function ResetPasswordPage() {
 		defaultValues: { password: '', confirm: '' },
 	});
 	const password = useWatch({ control: form.control, name: 'password' });
+	/** Set once the server says the link cannot be used: the form is then pointless. */
+	const [deadLink, setDeadLink] = useState<'expired' | 'used'>();
 	const tokenMissing = !token || token.length < 16 || token.length > 256;
+	const linkUnusable = tokenMissing || !!deadLink;
 
 	const onSubmit = form.handleSubmit(async ({ password }) => {
 		form.clearErrors('root');
 		try {
 			await authApi.resetPassword(token!, password);
+			toast('Password updated', {
+				tone: 'success',
+				description: "Sign in with your new password. You've been signed out on your other devices.",
+			});
 			navigate({ to: '/login', search: {}, replace: true });
 		} catch (error) {
-			form.setError('root', {
-				message:
-					error instanceof ApiError
-						? error.message
-						: 'Could not reset your password. Check your connection and try again.',
-			});
+			const info = describeAuthError(error, "We couldn't reset your password. Try again.");
+			if (info.kind === 'link_expired' || info.kind === 'link_used') {
+				const used = info.kind === 'link_used';
+				toast(used ? 'This reset link was already used' : 'This reset link has expired', {
+					tone: 'danger',
+					description: used
+						? 'Each link works once. Request a new link to choose a password.'
+						: 'Reset links last 30 minutes. Request a new link and use it straight away.',
+				});
+				setDeadLink(used ? 'used' : 'expired');
+				return;
+			}
+			if (info.field !== 'password') {
+				toast(info.title, { tone: 'danger', description: info.message });
+			}
+			if (info.field === 'password') {
+				form.setError('password', { message: info.message }, { shouldFocus: true });
+				return;
+			}
+			form.setError('root', { message: info.message });
 		}
 	});
+
+	if (linkUnusable) {
+		const used = deadLink === 'used';
+		return (
+			<AuthShell
+				panel={
+					<PanelHeadline title="Reset links are short-lived.">
+						For your security, each link works once and expires after 30 minutes. A new one takes a few seconds.
+					</PanelHeadline>
+				}
+			>
+				<div className="text-center">
+					<span className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-warning-bg text-warning-fg">
+						<LinkIcon size={22} aria-hidden />
+					</span>
+					<AuthHeading title={used ? 'This link has already been used' : tokenMissing ? 'This link is not valid' : 'This link has expired'}>
+						{used
+							? 'Each reset link works once. If you already changed your password, sign in with it. Otherwise, request a new link.'
+							: tokenMissing
+								? 'The link looks incomplete. Open it straight from the email, or request a new one.'
+								: 'Reset links expire after 30 minutes. Request a new one and use it straight away.'}
+					</AuthHeading>
+					<Button variant="primary" size="lg" block onClick={() => navigate({ to: '/forgot-password' })}>
+						Request a new link
+					</Button>
+					<p className="mt-5 text-[13px] text-t2">
+						<Link to="/login" search={{}} className="text-brand-600 hover:underline">
+							Back to sign in
+						</Link>
+					</p>
+				</div>
+			</AuthShell>
+		);
+	}
 
 	return (
 		<AuthShell
@@ -58,18 +116,8 @@ export function ResetPasswordPage() {
 			}
 		>
 			<AuthHeading title="Set a new password">
-				{tokenMissing
-					? 'This reset link is missing or invalid. Request a new link to continue.'
-					: 'Your reset link is valid for 30 minutes.'}
+				Choose a password you don't use anywhere else. Your reset link is valid for 30 minutes.
 			</AuthHeading>
-			{tokenMissing ? (
-				<Link
-					to="/forgot-password"
-					className="text-[13px] text-brand-600 hover:underline"
-				>
-					Request a new reset link
-				</Link>
-			) : (
 				<form onSubmit={onSubmit} noValidate className="space-y-3.5">
 					<FormError message={form.formState.errors.root?.message} />
 					<Field
@@ -113,7 +161,6 @@ export function ResetPasswordPage() {
 						Update password
 					</Button>
 				</form>
-			)}
 			<p className="mt-5 text-center text-[13px] text-t2">
 				<Link
 					to="/login"

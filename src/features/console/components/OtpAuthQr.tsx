@@ -71,7 +71,7 @@ export function OtpAuthQr({ uri, size = 248 }: { uri: string; size?: number }) {
 	);
 }
 
-/** "Ledge — adaeze@…, 6 digits, every 30 seconds" for the accessible name. */
+/** "Steamlog — adaeze@…, 6 digits, every 30 seconds" for the accessible name. */
 function describe(otp: OtpAuth) {
 	const account = otp.account || 'this account';
 	return {

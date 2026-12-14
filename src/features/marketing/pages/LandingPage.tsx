@@ -13,11 +13,11 @@ import { Footer } from '../components/Footer';
 /** Public marketing page at `/`. Signed-in users are redirected to their dashboard by the route. */
 export function LandingPage() {
 	useEffect(() => {
-		document.title = 'Ledge Desk · One desk for support, field work & projects';
+		document.title = 'Steamlog · One desk for support, field work & projects';
 		document.documentElement.classList.add('landing');
 		return () => {
 			document.documentElement.classList.remove('landing');
-			document.title = 'Ledge Desk';
+			document.title = 'Steamlog';
 		};
 	}, []);
 

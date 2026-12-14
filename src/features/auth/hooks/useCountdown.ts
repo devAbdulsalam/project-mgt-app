@@ -9,5 +9,5 @@ export function useCountdown(seconds: number) {
 	}, [remaining]);
 	const m = Math.floor(remaining / 60);
 	const s = remaining % 60;
-	return { remaining, label: `${m}:${s.toString().padStart(2, '0')}`, reset: () => setRemaining(seconds) };
+	return { remaining, label: `${m}:${s.toString().padStart(2, '0')}`, reset: () => setRemaining(seconds), skip: () => setRemaining(0) };
 }

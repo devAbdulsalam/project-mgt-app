@@ -26,7 +26,6 @@ import { usePaletteStore } from '@/shared/lib/palette-store';
 import { cn } from '@/shared/lib/cn';
 import { useOverlayTransition } from '@/shared/lib/use-overlay-transition';
 import { Avatar, LogoMark } from '@/shared/ui';
-import { Toaster } from '@/shared/ui/Toaster';
 import { CommandPalette } from '@/features/search/CommandPalette';
 import { BellPopover } from '@/features/notifications/components/BellPopover';
 import { useUnreadCount } from '@/features/notifications/api';
@@ -85,7 +84,6 @@ export function AppShell({
 			<MobileDrawer open={drawer} onClose={() => setDrawer(false)} />
 			<CommandPalette />
 			<TourRoot />
-			<Toaster />
 		</div>
 	);
 }
@@ -331,7 +329,7 @@ function Sidebar() {
 							<LogoMark size={34} />
 							<span className="min-w-0 flex-1 leading-tight">
 								<b className="block truncate text-sm font-semibold">
-									Ledge Desk
+									Steamlog
 								</b>
 								<span className="block truncate text-[11px] text-on-dark-muted">
 									{org.name}
@@ -527,7 +525,7 @@ function MobileAppBar({
 				<MenuIcon size={22} />
 			</button>
 			<span className="min-w-0 flex-1 truncate text-[13px]">
-				<b className="font-semibold">Ledge Desk</b>{' '}
+				<b className="font-semibold">Steamlog</b>{' '}
 				<span className="text-on-dark-muted">· {org.name}</span>
 				<span className="sr-only"> · {title}</span>
 			</span>
@@ -602,7 +600,7 @@ function MobileDrawer({
 				<div className="flex items-center gap-2.5 px-1.5 pb-3">
 					<LogoMark size={34} />
 					<span className="min-w-0 flex-1 leading-tight">
-						<b className="block truncate text-sm font-semibold">Ledge Desk</b>
+						<b className="block truncate text-sm font-semibold">Steamlog</b>
 						<span className="block truncate text-[11px] text-on-dark-muted">
 							{org.name}
 						</span>

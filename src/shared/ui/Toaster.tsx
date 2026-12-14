@@ -12,8 +12,8 @@ export function Toaster() {
 				return (
 					<div
 						key={t.id}
-						role="status"
-						aria-live="polite"
+						role={t.tone === 'danger' ? 'alert' : 'status'}
+						aria-live={t.tone === 'danger' ? 'assertive' : 'polite'}
 						className={cn('pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-[10px] border bg-white px-3.5 py-3 text-[13px] shadow-pop', t.tone === 'danger' ? 'border-danger-bg' : 'border-border')}
 					>
 						<Icon size={16} className={cn('mt-px shrink-0', t.tone === 'success' ? 'text-success' : t.tone === 'danger' ? 'text-danger' : 'text-brand-600')} aria-hidden />

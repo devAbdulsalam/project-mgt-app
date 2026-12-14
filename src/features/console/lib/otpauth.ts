@@ -2,7 +2,7 @@
 //
 // The console never *generates* a code and never holds a seed beyond the moment
 // of enrolment, so nothing here computes TOTP. This exists so the enrolment
-// screen can tell the operator what they are about to add ("Ledge —
+// screen can tell the operator what they are about to add ("Steamlog —
 // dev@steamledge.com, 6 digits, 30 seconds") instead of showing an opaque blob,
 // and so the manual-entry fallback can be checked before it is typed into an
 // authenticator by hand.
@@ -14,7 +14,7 @@
 
 /** The parameters this console understands. Everything else is ignored on purpose. */
 export interface OtpAuth {
-	/** Issuer, e.g. "Ledge". */
+	/** Issuer, e.g. "Steamlog". */
 	issuer: string;
 	/** The account label as the server composed it, percent-decoded. */
 	account: string;
@@ -57,7 +57,7 @@ export function parseOtpAuthUri(uri: string): ParseResult {
 	if (url.protocol !== 'otpauth:') {
 		return { ok: false, reason: 'That link is not an otpauth:// link.' };
 	}
-	// "otpauth:" + "//" leaves "totp/Ledge:user" as the pathname.
+	// "otpauth:" + "//" leaves "totp/Steamlog:user" as the pathname.
 	const head = url.pathname.replace(/^\/+/, '').split('/')[0]?.toLowerCase() ?? '';
 	const type = url.hostname || head;
 	if (type !== 'totp') {

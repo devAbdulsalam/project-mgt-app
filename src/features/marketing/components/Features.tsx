@@ -19,7 +19,7 @@ const qrPattern = '1111111011101111100000101001010000101110100111011101011101001
 export function Features() {
 	return (
 		<section id="resources" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-16 sm:px-8 sm:py-24">
-			<SectionHeader title={<>Empower your team<br className="hidden sm:block" /> with Ledge Desk</>}>
+			<SectionHeader title={<>Empower your team<br className="hidden sm:block" /> with Steamlog</>}>
 				Discover the tools designed to keep tickets moving and engineers connected, whether the job is at a desk in Ikeja or a substation in Kano.
 			</SectionHeader>
 

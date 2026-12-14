@@ -86,6 +86,10 @@ export interface MemberDto {
 	/** Set for client logins: the company they belong to. */
 	client_id?: string | null;
 	client_name?: string | null;
+	/** Pending invitations only: last emailed, resends so far, and when it may be resent. */
+	invite_sent_at?: string | null;
+	invite_resend_count?: number | null;
+	resend_available_at?: string | null;
 }
 
 export const useMembers = (org: string) => useOrgList<MemberDto>(org, '/members');

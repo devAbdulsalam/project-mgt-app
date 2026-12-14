@@ -21,7 +21,7 @@ export function Footer() {
 					<div>
 						<Wordmark light={false} />
 						<p className="mt-4 max-w-[300px] text-[13px] leading-relaxed text-t2">
-							Ledge Desk brings support tickets, field engineers, assets and
+							Steamlog brings support tickets, field engineers, assets and
 							project work together, so service teams keep every promise they
 							make.
 						</p>
@@ -83,7 +83,7 @@ export function Footer() {
 						<p className="mt-2 text-[13px] leading-relaxed text-t2">
 							+234 1 700 0000
 							<br />
-							support@ledgedesk.ng
+							support@steamlog.ng
 						</p>
 						<h4 className="mt-5 text-[13px] font-semibold text-t1">Location</h4>
 						<p className="mt-2 text-[13px] leading-relaxed text-t2">
@@ -95,7 +95,7 @@ export function Footer() {
 				</div>
 
 				<div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-[12px] text-t3 sm:flex-row sm:items-center sm:justify-between">
-					<span>© 2026 Ledge Desk · NDPR compliant · SOC 2 Type II</span>
+					<span>© 2026 Steamlog · NDPR compliant · SOC 2 Type II</span>
 					<div className="flex items-center gap-4">
 						<AuthLink to="login" className="hover:text-t1">
 							Sign in

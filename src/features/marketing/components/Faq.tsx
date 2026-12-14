@@ -6,12 +6,12 @@ import { SectionHeader } from './Section';
 
 const faqs = [
 	{
-		q: 'What is Ledge Desk?',
+		q: 'What is Steamlog?',
 		a: 'A single desk for customer support and internal project work. Requests from WhatsApp, email, phone and your client portal land in one queue, and the same issues can be planned on boards and sprints alongside project tasks.',
 	},
 	{
 		q: 'Do I need to install anything to use it?',
-		a: 'No. Ledge Desk runs in the browser and installs as a home-screen app on Android and iPhone for engineers in the field. The queue is cached, so it opens instantly even on a weak connection.',
+		a: 'No. Steamlog runs in the browser and installs as a home-screen app on Android and iPhone for engineers in the field. The queue is cached, so it opens instantly even on a weak connection.',
 	},
 	{
 		q: 'Can my clients see their own tickets?',
@@ -23,7 +23,7 @@ const faqs = [
 	},
 	{
 		q: 'Is my data safe?',
-		a: 'Data is encrypted in transit and at rest, roles control who sees what, and every change is written to an audit log. Ledge Desk is NDPR compliant and SOC 2 Type II audited.',
+		a: 'Data is encrypted in transit and at rest, roles control who sees what, and every change is written to an audit log. Steamlog is NDPR compliant and SOC 2 Type II audited.',
 	},
 ];
 
@@ -33,7 +33,7 @@ export function Faq() {
 	return (
 		<section className="mx-auto max-w-[1200px] px-5 py-16 sm:px-8 sm:py-24">
 			<SectionHeader title="FAQs that lead to success">
-				Everything teams ask before they move their queue over. Still unsure? Write to support@ledgedesk.ng and a person answers within a working day.
+				Everything teams ask before they move their queue over. Still unsure? Write to support@steamlog.ng and a person answers within a working day.
 			</SectionHeader>
 
 			<ul className="mt-10 flex flex-col gap-3">

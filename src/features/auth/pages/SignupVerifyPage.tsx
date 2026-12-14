@@ -9,6 +9,8 @@ import { maskPhone } from '@/shared/lib/format';
 import { AuthHeading, FormError } from '../components/AuthHeading';
 import { useCountdown } from '../hooks/useCountdown';
 import { SIGNUP_STEPS } from '../lib/steps';
+import { toast } from '@/shared/lib/toast-store';
+import { describeAuthError } from '../lib/auth-errors';
 
 export function SignupVerifyPage() {
 	const navigate = useNavigate();
@@ -28,10 +30,15 @@ export function SignupVerifyPage() {
 	const requestNewCode = async () => {
 		resend.reset();
 		setError(undefined);
+		setCode('');
 		try {
 			await resendCode();
-		} catch {
-			setError('We could not send a new code. Try again in a moment.');
+			toast('New code sent', { tone: 'success', description: `Check ${sentTo}. Use the newest code; earlier ones no longer work.` });
+		} catch (e) {
+			// Let them try again straight away rather than wait out the timer.
+			resend.skip();
+			const info = describeAuthError(e, "We couldn't send a new code. Try again in a moment.");
+			toast(info.title, { tone: 'danger', description: info.message });
 		}
 	};
 
@@ -45,12 +52,14 @@ export function SignupVerifyPage() {
 		setError(undefined);
 		try {
 			const org = await verify(code);
+			toast(live ? 'Email verified' : 'Number verified', { tone: 'success' });
 			// Someone who signed up from an invitation already has a workspace;
 			// the setup steps are not theirs to do.
 			if (org) navigate({ to: '/$org/dashboard', params: { org: org.slug }, replace: true, search: { tour: 'choice' } });
 			else navigate({ to: '/signup/workspace' });
 		} catch (e) {
-			setError(e instanceof AuthError ? e.message : 'Something went wrong');
+			setError(e instanceof AuthError ? e.message : describeAuthError(e, "We couldn't verify that code. Try again.").message);
+			if (e instanceof AuthError && e.kind === 'code_dead') resend.skip();
 			setCode('');
 		} finally {
 			setBusy(false);

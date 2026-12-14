@@ -76,7 +76,10 @@ export class ApiClient {
 					body: opts.json !== undefined ? JSON.stringify(opts.json) : undefined,
 					signal: controller.signal,
 				});
-				if (res.status === 429 && attempt < retries) {
+				// Not on auth routes: a 429 there is a lockout or a used-up code, which
+				// waiting a few seconds will not fix, and the person should hear about
+				// it now rather than watch the button spin.
+				if (res.status === 429 && attempt < retries && !path.startsWith('/auth/')) {
 					const after = parseRetryAfter(res.headers.get('retry-after'));
 					await sleep(Math.min((after ?? 0.5) * 1000, 10_000));
 					continue;

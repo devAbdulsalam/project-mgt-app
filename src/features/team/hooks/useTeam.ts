@@ -75,6 +75,21 @@ export function useOpenCounts(orgSlug: string): (memberId: string) => number | u
 	);
 }
 
+/**
+ * Whether an invitation can be resent yet. The server waits 10 minutes after
+ * the first email and 30 after each resend, because an invitation that "never
+ * came" is nearly always sitting in a spam folder; this only mirrors that so
+ * the button can say how long is left.
+ */
+export function resendState(member: TeamMember, now: number): { ready: boolean; label: string; waitMin: number } {
+	const at = member.resendAvailableAt;
+	if (!at || at <= now) return { ready: true, label: 'Resend invite', waitMin: 0 };
+	const waitMin = Math.max(1, Math.ceil((at - now) / 60_000));
+	return { ready: false, label: `Resend in ${waitMin} min`, waitMin };
+}
+
+export const CHECK_SPAM_HINT = 'Ask them to check their inbox and their spam or junk folder for an email from us.';
+
 export interface InviteRow {
 	email: string;
 	name?: string;
@@ -150,11 +165,21 @@ export function useTeamActions(orgSlug: string): TeamActions {
 				return;
 			}
 			try {
-				await api.post(`/orgs/${orgSlug}/members/${member.id}/resend-invite`);
-				toast('Invite resent', { tone: 'success', description: `Emailed to ${member.email}` });
+				// No automatic retry: a 429 here means "wait several minutes", not "try again in a second".
+				await api.post(`/orgs/${orgSlug}/members/${member.id}/resend-invite`, { retries: 0 });
+				toast(`Invite resent to ${member.email}`, {
+					tone: 'success',
+					description: `${CHECK_SPAM_HINT} You can resend again in 30 minutes.`,
+				});
 			} catch (err) {
-				toast(messageOf(err, 'Could not resend the invite.'), { tone: 'danger' });
+				if (err instanceof ApiError && err.code === 'resend_too_soon') {
+					// The server's message already says who to ask, what to check and how long is left.
+					toast('Invitation sent recently', { description: err.message });
+				} else {
+					toast(messageOf(err, 'Could not resend the invite.'), { tone: 'danger' });
+				}
 			}
+			await refresh();
 		},
 
 		async resetPassword(member) {

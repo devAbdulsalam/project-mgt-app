@@ -9,7 +9,7 @@ import { relativeTime, useNow } from '@/shared/lib/time';
 import { toast } from '@/shared/lib/toast-store';
 import { isLiveApi } from '@/shared/lib/live-api';
 import type { TeamMember } from '@/mocks/types';
-import { accessRoleLabel, useMyAccess, useOpenCounts, useTeamActions, useTeamMembers } from '../hooks/useTeam';
+import { accessRoleLabel, resendState, useMyAccess, useOpenCounts, useTeamActions, useTeamMembers } from '../hooks/useTeam';
 import { InviteDialog } from '../components/InviteDialog';
 import { MemberPanel } from '../components/MemberPanel';
 
@@ -72,7 +72,7 @@ export function TeamPage() {
 		<Menu align="end" width="w-48" trigger={({ toggle, buttonProps }) => <button type="button" onClick={toggle} className="grid size-7 place-items-center rounded-sm text-t3 hover:bg-muted hover:text-t1" aria-label={`Actions for ${m.name}`} {...buttonProps}><MoreVertical size={16} /></button>} items={[
 			{ key: 'view', label: 'View', onSelect: () => setSearch({ member: m.id }) },
 			...(access.can('member.update') && (!live || m.status !== 'Invited') ? [{ key: 'reset', label: 'Reset password', onSelect: () => { void actions.resetPassword(m); } }] : []),
-			...(m.status === 'Invited' ? [{ key: 'resend', label: 'Resend invite', onSelect: () => resend(m.id) }] : []),
+			...(m.status === 'Invited' ? [{ key: 'resend', label: resendState(m, now).label, disabled: !resendState(m, now).ready, hint: resendState(m, now).ready ? undefined : 'check spam first', onSelect: () => resend(m.id) }] : []),
 			...(m.id !== user.id && access.can('member.update') ? [m.status === 'Deactivated' ? { key: 'react', label: 'Reactivate', onSelect: () => setStatus(m.id, 'Active') } : { key: 'deact', label: 'Deactivate', danger: true, onSelect: () => { if (window.confirm(`Deactivate ${m.name}?`)) setStatus(m.id, 'Deactivated'); } }] : []),
 		]} />
 	);
@@ -116,7 +116,7 @@ export function TeamPage() {
 										{!live ? <td className="px-3.5 py-3 whitespace-nowrap"><div>{m.team}</div><div className="text-xs text-t2">{m.base}</div></td> : null}
 										<td className="tabular px-3.5 py-3">{m.status === 'Invited' ? '—' : openCountOf(m.id) === undefined ? '…' : openCount(m)}</td>
 										<td className="px-3.5 py-3"><StatusPillFor m={m} /></td>
-										<td className="px-3.5 py-3 whitespace-nowrap text-t2">{m.status === 'Invited' ? <button type="button" onClick={(e) => { e.stopPropagation(); resend(m.id); }} className="text-brand-600 hover:underline">Resend</button> : m.presence === 'On site' ? `On site · ${new Date(m.lastActiveAt ?? now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : m.lastActiveAt && now - m.lastActiveAt < 60_000 ? 'Now' : m.lastActiveAt ? relativeTime(m.lastActiveAt, now) : '—'}</td>
+										<td className="px-3.5 py-3 whitespace-nowrap text-t2">{m.status === 'Invited' ? (resendState(m, now).ready ? <button type="button" onClick={(e) => { e.stopPropagation(); resend(m.id); }} className="text-brand-600 hover:underline">Resend</button> : <span className="text-t3" title={`Invitation sent recently. Ask ${m.name || m.email} to check their inbox and spam folder.`}>Resend in {resendState(m, now).waitMin} min</span>) : m.presence === 'On site' ? `On site · ${new Date(m.lastActiveAt ?? now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : m.lastActiveAt && now - m.lastActiveAt < 60_000 ? 'Now' : m.lastActiveAt ? relativeTime(m.lastActiveAt, now) : '—'}</td>
 										<td className="px-2 py-3" onClick={(e) => e.stopPropagation()}>{rowMenu(m)}</td>
 									</tr>
 								))}

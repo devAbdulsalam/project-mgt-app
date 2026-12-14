@@ -1,4 +1,4 @@
-// Mock data for the Ledge Desk front-end. Replace with API calls when the backend lands.
+// Mock data for the Steamlog front-end. Replace with API calls when the backend lands.
 
 export type Role = 'Super Admin' | 'Admin' | 'Operations Lead' | 'Support agent' | 'Field engineer' | 'Viewer';
 
