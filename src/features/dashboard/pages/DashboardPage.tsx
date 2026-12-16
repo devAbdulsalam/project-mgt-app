@@ -11,7 +11,6 @@ import { downloadCsv } from '@/shared/lib/csv';
 import { toast } from '@/shared/lib/toast-store';
 import { KpiCard, KpiCardSkeleton } from '../components/KpiCard';
 import { ChannelChart } from '../components/ChannelChart';
-import { SlaCard } from '../components/SlaCard';
 import { EngineerStatusCard, NeedsAttentionCard, TopClientsCard } from '../components/ListCards';
 import { WelcomeBanner } from '../components/WelcomeBanner';
 import { MobileHomeBody, MobileHomeHeader } from '../components/MobileHome';
@@ -45,16 +44,16 @@ export function DashboardPage() {
 
 	const exportCsv = () => {
 		downloadCsv(`dashboard-${range}-${new Date().toISOString().slice(0, 10)}.csv`, dashboardCsv(data, range));
-		toast('Dashboard exported', { tone: 'success', description: `CSV with KPIs, channel series, SLA and top clients for ${rangeLabels[range].toLowerCase()}.` });
+		toast('Dashboard exported', { tone: 'success', description: `CSV with KPIs, channel series and top clients for ${rangeLabels[range].toLowerCase()}.` });
 	};
 
 	const openTicket = (key: string) => setSearch({ panel: key });
 
 	return (
-		<AppShell meta={{ title: 'Dashboard', subtitle: `Operations overview · ${org.name}` }} mobileHeader={<MobileHomeHeader org={org} user={user} now={now} />}>
+		<AppShell meta={{ title: 'Dashboard', subtitle: `Operations overview · ${org.name}` }} mobileHeader={<MobileHomeHeader org={org} user={user} />}>
 			{/* Mobile "Home" */}
 			<div className="lg:hidden">
-				<MobileHomeBody org={org} tickets={data.needsAttention} now={now} onOpen={openTicket} onCreate={() => setCreating(true)} clientNames={data.clientNames} />
+				<MobileHomeBody org={org} tickets={data.needsAttention} onOpen={openTicket} onCreate={() => setCreating(true)} clientNames={data.clientNames} />
 			</div>
 
 			{/* Desktop dashboard */}
@@ -96,15 +95,12 @@ export function DashboardPage() {
 					{refreshing || loading || data.kpis.length === 0 ? [0, 1, 2, 3].map((n) => <KpiCardSkeleton key={n} />) : data.kpis.map((k) => <KpiCard key={k.id} kpi={k} />)}
 				</section>
 
-				<section className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-					<ChannelChart series={data.series} share={data.share} range={range} note={data.note} />
-					<SlaCard summary={data.sla} periodLabel={rangeLabels[range]} />
-				</section>
+				<ChannelChart series={data.series} share={data.share} range={range} note={data.note} />
 
 				<section className="grid gap-4 xl:grid-cols-[1.2fr_1fr_1fr]">
 					<TopClientsCard clients={data.clients} orgSlug={org.slug} total={data.clientTotal} />
 					<EngineerStatusCard orgSlug={org.slug} workload={data.workload} />
-					<div data-tour="dash-attention" className="min-w-0"><NeedsAttentionCard tickets={data.needsAttention} now={now} onOpen={openTicket} orgSlug={org.slug} clientNames={data.clientNames} /></div>
+					<div data-tour="dash-attention" className="min-w-0"><NeedsAttentionCard tickets={data.needsAttention} onOpen={openTicket} orgSlug={org.slug} clientNames={data.clientNames} /></div>
 				</section>
 			</div>
 

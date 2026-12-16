@@ -18,7 +18,7 @@ export const isSection = (s: string): s is ProjectSettingsSection => projectSett
 export const sectionLabel = (s: string) => projectSettingsSections.find(([k]) => k === s)?.[1] ?? 'Settings';
 
 export const validatorCatalog = ['Assignee is set', 'All sub-tasks are done', 'No open "is blocked by" links', 'Resolution comment added', 'Reviewer is not the assignee', 'Client approval recorded', 'Visit report attached'];
-export const postFunctionCatalog = ['Notify reporter & watchers', 'Stop SLA timer', 'Start SLA timer', 'Post to Slack channel', 'Set resolution = Fixed', 'Publish to client portal', 'Clear assignee'];
+export const postFunctionCatalog = ['Notify reporter & watchers', 'Post to Slack channel', 'Set resolution = Fixed', 'Publish to client portal', 'Clear assignee'];
 export const roleOptions = ['Members, Project admins', 'Project admins', 'Reviewers, Project admins', 'Field engineers, Dispatch', 'Anyone'];
 
 export const softwareStatuses: Status[] = ['Open', 'In progress', 'In review', 'Blocked', 'Resolved', 'Closed'];
@@ -52,7 +52,7 @@ export function defaultTransitions(statuses: Status[]): WorkflowTransition[] {
 				name: transitionName(from, to),
 				roles: to === 'Resolved' || to === 'Closed' ? 'Reviewers, Project admins' : to === 'Dispatched' ? 'Field engineers, Dispatch' : 'Members, Project admins',
 				validators: to === 'Resolved' ? ['All sub-tasks are done', 'No open "is blocked by" links'] : to === 'In progress' ? ['Assignee is set'] : to === 'In review' ? ['Reviewer is not the assignee'] : [],
-				postFunctions: to === 'Resolved' ? ['Notify reporter & watchers', 'Stop SLA timer'] : to === 'In progress' ? ['Start SLA timer'] : to === 'Dispatched' ? ['Notify reporter & watchers'] : [],
+				postFunctions: to === 'Resolved' ? ['Notify reporter & watchers'] : to === 'Dispatched' ? ['Notify reporter & watchers'] : [],
 			})),
 	);
 }
@@ -79,8 +79,8 @@ function defaultAutomation(p: Project): AutomationRule[] {
 		];
 	}
 	return [
-		{ id: 'r1', name: 'Assign by asset site', trigger: 'Issue created', condition: 'asset site is set', action: 'Assign to the site engineer', enabled: true, runs: 118 },
-		{ id: 'r2', name: 'Escalate P1 at 75% of SLA', trigger: 'SLA at 75%', condition: 'priority = P1', action: 'Notify lead via WhatsApp', enabled: true, runs: 9 },
+		{ id: 'r1', name: 'Assign new support requests', trigger: 'Issue created', condition: 'type = support', action: 'Assign to project lead', enabled: true, runs: 118 },
+		{ id: 'r2', name: 'Tell the lead about P1s', trigger: 'Issue created', condition: 'priority = P1', action: 'Notify lead via WhatsApp', enabled: true, runs: 9 },
 		{ id: 'r3', name: 'WhatsApp client on dispatch', trigger: 'Status changed', condition: 'status = Dispatched', action: 'Send WhatsApp template "Engineer on the way"', enabled: true, runs: 64 },
 	];
 }
@@ -91,8 +91,6 @@ function defaultNotifications(p: Project): ProjectNotificationRule[] {
 		{ event: 'issue.assigned', label: 'Issue assigned to me', inApp: true, email: true, whatsapp: false },
 		{ event: 'status.changed', label: 'Status changed on an issue I watch', inApp: true, email: false, whatsapp: false },
 		{ event: 'comment.mention', label: 'Someone mentions me', inApp: true, email: true, whatsapp: true },
-		{ event: 'due.soon', label: 'Due date within 24 hours', inApp: true, email: true, whatsapp: false },
-		{ event: 'sla.risk', label: 'SLA at risk or breached', inApp: true, email: true, whatsapp: true },
 	];
 	return p.kind === 'software' ? [...base, { event: 'sprint.events', label: 'Sprint started or completed', inApp: true, email: true, whatsapp: false }] : base;
 }
@@ -103,13 +101,12 @@ function defaultIntegrations(p: Project): ProjectIntegration[] {
 			{ id: 'github', name: 'GitHub', description: 'Link commits and pull requests; auto-transition on merge.', connected: true, detail: `kolanut/${p.key.toLowerCase()} · 3 open PRs linked` },
 			{ id: 'gitlab', name: 'GitLab', description: 'Merge request links and pipeline status on issues.', connected: false },
 			{ id: 'slack', name: 'Slack', description: 'Post issue events to a channel and create issues from Slack.', connected: true, detail: `#${p.key.toLowerCase()}-dev` },
-			{ id: 'gcal', name: 'Google Calendar', description: 'Sync sprint dates and due dates to a shared calendar.', connected: false },
+			{ id: 'gcal', name: 'Google Calendar', description: 'Sync sprint dates to a shared calendar.', connected: false },
 		];
 	}
 	return [
 		{ id: 'whatsapp', name: 'WhatsApp Business', description: 'Client conversations become tickets; dispatch templates.', connected: true, detail: '+234 1 700 0000 · 12 templates approved' },
-		{ id: 'slack', name: 'Slack', description: 'Escalations and SLA alerts to a channel.', connected: false },
-		{ id: 'gcal', name: 'Google Calendar', description: 'Sync scheduled visits to engineer calendars.', connected: true, detail: 'Field · Lagos, Field · Abuja' },
+		{ id: 'slack', name: 'Slack', description: 'Post ticket updates to a channel.', connected: false },
 		{ id: 'zoho', name: 'Zoho Books', description: 'Push billable hours and parts to invoices.', connected: false },
 	];
 }
@@ -130,12 +127,10 @@ export function defaultProjectSettings(p: Project): ProjectSettings {
 						{ id: 'f_points', name: 'Confidence', type: 'number', required: false, appliesTo: ['story'], description: '1–5 estimate confidence' },
 					]
 				: [
-						{ id: 'f_site', name: 'Site contact', type: 'text', required: true, appliesTo: ['support', 'task'] },
-						{ id: 'f_parts', name: 'Parts needed', type: 'checkbox', required: false, appliesTo: ['support'] },
-						{ id: 'f_window', name: 'Visit window', type: 'select', required: false, options: ['Morning', 'Afternoon', 'After hours'], appliesTo: ['support', 'task'] },
+						{ id: 'f_contact', name: 'Contact person', type: 'text', required: false, appliesTo: ['support', 'task'] },
 					],
 		boards: defaultBoards(p),
-		ticketTypes: types.map((type) => ({ type, enabled: enabled[type], defaultPriority: defaultPriority[type], template: type === 'bug' ? 'Steps to reproduce:\n1.\n\nExpected:\n\nActual:' : type === 'support' ? 'Site:\nAffected users:\nSince when:' : '' })),
+		ticketTypes: types.map((type) => ({ type, enabled: enabled[type], defaultPriority: defaultPriority[type], template: type === 'bug' ? 'Steps to reproduce:\n1.\n\nExpected:\n\nActual:' : type === 'support' ? 'Affected users:\nSince when:' : '' })),
 		roles: { [p.leadId]: 'Admin' },
 		automation: defaultAutomation(p),
 		notifications: defaultNotifications(p),

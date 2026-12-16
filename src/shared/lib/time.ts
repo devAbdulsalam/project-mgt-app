@@ -23,29 +23,6 @@ export function relativeTime(ts: number, now = Date.now()) {
 	return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(ts);
 }
 
-/** "1h 05m", "3d", "0h 38m" — remaining time until `dueAt`. Negative when overdue. */
-export function countdown(dueAt: number, now = Date.now()): { label: string; overdue: boolean; minutes: number } {
-	const minutes = Math.round((dueAt - now) / 60_000);
-	const abs = Math.abs(minutes);
-	let label: string;
-	if (abs >= 2 * 24 * 60) label = `${Math.floor(abs / (24 * 60))}d`;
-	else if (abs >= 24 * 60) label = `${Math.floor(abs / (24 * 60))}d ${Math.floor((abs % (24 * 60)) / 60)}h`;
-	else label = `${Math.floor(abs / 60)}h ${(abs % 60).toString().padStart(2, '0')}m`;
-	return { label: minutes < 0 ? `-${label}` : label, overdue: minutes < 0, minutes };
-}
-
-export function dueLabel(dueAt: number, now = Date.now()) {
-	const d = new Date(dueAt);
-	const startOfToday = new Date(now);
-	startOfToday.setHours(0, 0, 0, 0);
-	const dayDiff = Math.floor((d.getTime() - startOfToday.getTime()) / 86_400_000);
-	if (dayDiff < 0) return { label: `Overdue ${Math.abs(dayDiff)}d`, tone: 'danger' as const };
-	if (dayDiff === 0) return { label: 'Today', tone: 'warn' as const };
-	if (dayDiff === 1) return { label: 'Tomorrow', tone: 'muted' as const };
-	if (dayDiff < 7) return { label: new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' }).format(d), tone: 'muted' as const };
-	return { label: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(d), tone: 'muted' as const };
-}
-
 export function formatDateTime(ts: number) {
 	return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ts);
 }

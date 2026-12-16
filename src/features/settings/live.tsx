@@ -3,7 +3,7 @@
 // Everything here is inert in mock mode: `SettingsPage` only reaches for these
 // when `isLiveApi()` is true, and the mock sections keep using the in-browser
 // store. The split follows what the backend can honour today — workspace
-// identity and branding, business hours, SLA targets, API keys. The rest of the
+// identity and branding, business hours, API keys. The rest of the
 // page (channels, automation, billing, webhooks…) has no server model yet.
 
 import { useState, type ReactNode } from 'react';
@@ -35,115 +35,6 @@ export function NotConnectedNotice() {
 	);
 }
 
-// -- SLA targets ---------------------------------------------------------------
-
-interface SlaTargetDto {
-	priority: 'p1' | 'p2' | 'p3' | 'p4';
-	respond_min: number;
-	resolve_min: number;
-	customised: boolean;
-}
-
-const PRIORITY_LABEL: Record<SlaTargetDto['priority'], string> = { p1: 'P1 · Critical', p2: 'P2 · High', p3: 'P3 · Medium', p4: 'P4 · Low' };
-
-const slaKey = (org: string) => ['org', org, '/sla-targets'] as const;
-
-export function LiveSla() {
-	const orgSlug = useAuthStore((s) => s.org!.slug);
-	const queryClient = useQueryClient();
-	const access = useMyAccess(orgSlug);
-	const canEdit = access.can('settings.manage');
-	const query = useQuery({
-		queryKey: slaKey(orgSlug),
-		queryFn: async ({ signal }) => (await api.get<{ data: SlaTargetDto[] }>(`/orgs/${orgSlug}/sla-targets`, { signal })).data,
-		enabled: isLiveApi(),
-		staleTime: 30_000,
-	});
-	// Edits are held as text so a half-typed number is not rewritten under the cursor.
-	const [edits, setEdits] = useState<Record<string, { respond?: string; resolve?: string }>>({});
-	const [busy, setBusy] = useState(false);
-
-	if (query.isPending) return <Card className="p-6 text-[13px] text-t2">Loading SLA targets…</Card>;
-	if (query.isError) return <Card className="p-6 text-[13px] text-t2">Could not load SLA targets.</Card>;
-	const targets = query.data;
-
-	const respondOf = (t: SlaTargetDto) => edits[t.priority]?.respond ?? String(t.respond_min);
-	const resolveOf = (t: SlaTargetDto) => edits[t.priority]?.resolve ?? String(+(t.resolve_min / 60).toFixed(2));
-	const parsed = targets.map((t) => ({ t, respond: Math.round(Number(respondOf(t))), resolve: Math.round(Number(resolveOf(t)) * 60) }));
-	const invalid = parsed.some((p) => !Number.isFinite(p.respond) || !Number.isFinite(p.resolve) || p.respond < 1 || p.resolve < p.respond);
-	const dirty = parsed.some((p) => p.respond !== p.t.respond_min || p.resolve !== p.t.resolve_min);
-	const anyCustom = targets.some((t) => t.customised);
-
-	const save = async () => {
-		setBusy(true);
-		try {
-			const changed = parsed.filter((p) => p.respond !== p.t.respond_min || p.resolve !== p.t.resolve_min);
-			const res = await api.put<{ data: SlaTargetDto[] }>(`/orgs/${orgSlug}/sla-targets`, { json: { targets: changed.map((p) => ({ priority: p.t.priority, respond_min: p.respond, resolve_min: p.resolve })) } });
-			queryClient.setQueryData(slaKey(orgSlug), res.data);
-			setEdits({});
-			toast('SLA targets saved', { tone: 'success', description: 'Applies to tickets created from now on.' });
-		} catch (err) {
-			toast(errorMessage(err, 'Could not save SLA targets.'), { tone: 'danger' });
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	const reset = async () => {
-		if (!window.confirm('Reset every priority to the default targets?')) return;
-		setBusy(true);
-		try {
-			const res = await api.del<{ data: SlaTargetDto[] }>(`/orgs/${orgSlug}/sla-targets`);
-			queryClient.setQueryData(slaKey(orgSlug), res.data);
-			setEdits({});
-			toast('SLA targets reset', { tone: 'success' });
-		} catch (err) {
-			toast(errorMessage(err, 'Could not reset SLA targets.'), { tone: 'danger' });
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	return (
-		<div>
-			<h2 className="text-lg font-semibold">SLA targets</h2>
-			<p className="text-[13px] text-t2">
-				How quickly each priority must get a first response and be resolved. A new ticket's deadlines are set from these when it is created; open tickets keep the ones they have. The clock pauses while a ticket is waiting on the client, awaiting a vendor or scheduled.
-			</p>
-			<Card className="mt-4 overflow-x-auto">
-				<table className="w-full min-w-[520px] text-[13px]">
-					<thead>
-						<tr className="bg-muted text-left text-[11px] font-semibold tracking-wider text-t2 uppercase">
-							<th className="px-5 py-3">Priority</th>
-							<th className="px-3 py-3">First response (minutes)</th>
-							<th className="px-3 py-3">Resolution (hours)</th>
-							<th className="px-3 py-3" />
-						</tr>
-					</thead>
-					<tbody>
-						{targets.map((t) => (
-							<tr key={t.priority} className="border-t border-border">
-								<td className="px-5 py-3 font-semibold">{PRIORITY_LABEL[t.priority]}</td>
-								<td className="px-3 py-3"><Input type="number" min={1} value={respondOf(t)} disabled={!canEdit} onChange={(e) => setEdits({ ...edits, [t.priority]: { ...edits[t.priority], respond: e.target.value } })} className="h-9 w-28" aria-label={`${PRIORITY_LABEL[t.priority]} first response in minutes`} /></td>
-								<td className="px-3 py-3"><Input type="number" min={0.1} step="any" value={resolveOf(t)} disabled={!canEdit} onChange={(e) => setEdits({ ...edits, [t.priority]: { ...edits[t.priority], resolve: e.target.value } })} className="h-9 w-28" aria-label={`${PRIORITY_LABEL[t.priority]} resolution in hours`} /></td>
-								<td className="px-3 py-3 text-xs text-t2">{t.customised ? 'Customised' : 'Default'}</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</Card>
-			{invalid ? <p role="alert" className="mt-2 text-xs text-danger">Response must be at least 1 minute, and resolution cannot be shorter than response.</p> : null}
-			{canEdit ? (
-				<div className="mt-4 flex justify-end gap-3">
-					<Button variant="ghost" onClick={() => { void reset(); }} disabled={busy || !anyCustom}>Reset to defaults</Button>
-					<Button variant="ghost" onClick={() => setEdits({})} disabled={!dirty || busy}>Discard</Button>
-					<Button variant="primary" onClick={() => { void save(); }} disabled={!dirty || invalid || busy}>Save changes</Button>
-				</div>
-			) : <p className="mt-3 text-xs text-t2">Only admins can change SLA targets.</p>}
-		</div>
-	);
-}
-
 // -- API keys ------------------------------------------------------------------
 
 interface ApiKeyDto {
@@ -160,7 +51,7 @@ const SCOPES: readonly { id: string; label: string; sub: string }[] = [
 	{ id: 'tickets:read', label: 'tickets:read', sub: 'Read tickets and comments' },
 	{ id: 'tickets:write', label: 'tickets:write', sub: 'Create, edit, assign, transition, comment' },
 	{ id: 'projects:read', label: 'projects:read', sub: 'Read projects' },
-	{ id: 'clients:read', label: 'clients:read', sub: 'Read clients, sites, assets, visits' },
+	{ id: 'clients:read', label: 'clients:read', sub: 'Read clients' },
 	{ id: 'assets:read', label: 'assets:read', sub: 'Read assets' },
 ];
 
@@ -279,10 +170,7 @@ const NOTIF_EVENTS: { id: string; label: string; sub: string; staffOnly?: boolea
 	{ id: 'commented',        label: 'New reply',                      sub: 'A new reply on a ticket you raised or are following' },
 	{ id: 'status_changed',   label: 'Status changed',                 sub: 'A ticket you own or follow moves on' },
 	{ id: 'ticket_completed', label: 'Ticket completed',               sub: 'A ticket raised by you or your company is completed' },
-	{ id: 'reminder',         label: 'Reminders',                      sub: 'Due soon, overdue and stale tickets, on the schedule below', staffOnly: true },
-	{ id: 'sla_at_risk',      label: 'SLA warning',                    sub: 'The clock is running out on a ticket you own', staffOnly: true },
-	{ id: 'sla_breached',     label: 'SLA breach',                     sub: 'Deadline missed on a ticket you own', staffOnly: true },
-	{ id: 'visit_scheduled',  label: 'Visit assigned to me',           sub: 'A field visit is scheduled for you', staffOnly: true },
+	{ id: 'reminder',         label: 'Reminders',                      sub: 'Tickets nobody has touched for a while, on the schedule below', staffOnly: true },
 ]
 
 const prefsKey = (org: string) => ['org', org, '/notifications/prefs'] as const;
@@ -410,7 +298,7 @@ export function LiveNotificationPrefs() {
 				<p className="mt-2 text-xs text-t2">
 					{prefs.digest === 'off'
 						? 'Every notification triggers its own email immediately.'
-						: `Notifications are batched into a ${prefs.digest} email. SLA breach alerts always arrive immediately.`}
+						: `Notifications are batched into a ${prefs.digest} email.`}
 				</p>
 			</Card>
 
@@ -423,7 +311,8 @@ export function LiveNotificationPrefs() {
 
 interface ReminderSettingsDto {
 	enabled: boolean;
-	due_soon_hours: number;
+	/** Server-side only now: tickets no longer carry due dates in the UI, so this is passed back untouched. */
+	due_soon_hours?: number;
 	overdue: boolean;
 	stale_days: number;
 	hour: number;
@@ -456,7 +345,7 @@ export function ReminderSettingsCard({ path, who }: { path: string; who?: string
 			const next = { ...query.data!, ...patch };
 			const body = {
 				enabled: next.enabled,
-				due_soon_hours: next.due_soon_hours,
+				...(next.due_soon_hours !== undefined ? { due_soon_hours: next.due_soon_hours } : {}),
 				overdue: next.overdue,
 				stale_days: next.stale_days,
 				hour: next.hour,
@@ -500,16 +389,6 @@ export function ReminderSettingsCard({ path, who }: { path: string; who?: string
 				</label>
 				<div className={`grid gap-3 py-3 sm:grid-cols-2 ${r.enabled ? '' : 'pointer-events-none opacity-50'}`}>
 					<label className="flex items-center justify-between gap-3">
-						<span>Due within</span>
-						<select className={select} value={r.due_soon_hours} onChange={(e) => set({ due_soon_hours: Number(e.target.value) })}>
-							{[4, 8, 24, 48, 72, 168].map((h) => (
-								<option key={h} value={h}>
-									{h < 24 ? `${h} hours` : h === 168 ? '1 week' : `${h / 24} day${h > 24 ? 's' : ''}`}
-								</option>
-							))}
-						</select>
-					</label>
-					<label className="flex items-center justify-between gap-3">
 						<span>Untouched for</span>
 						<select className={select} value={r.stale_days} onChange={(e) => set({ stale_days: Number(e.target.value) })}>
 							{[0, 1, 2, 3, 5, 7, 14].map((d) => (
@@ -518,10 +397,6 @@ export function ReminderSettingsCard({ path, who }: { path: string; who?: string
 								</option>
 							))}
 						</select>
-					</label>
-					<label className="flex items-center justify-between gap-3">
-						<span>Overdue tickets</span>
-						<Switch size="sm" on={r.overdue} onChange={(v: boolean) => set({ overdue: v })} label="Overdue reminders" />
 					</label>
 					<label className="flex items-center justify-between gap-3">
 						<span>Send at</span>

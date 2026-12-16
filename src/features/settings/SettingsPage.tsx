@@ -10,7 +10,6 @@ import {
 	Trash2,
 	Users,
 	Webhook as WebhookIcon,
-	Zap,
 } from 'lucide-react';
 import { AppShell, MobileHeader } from '@/shared/layouts/AppShell';
 import {
@@ -32,12 +31,12 @@ import { useAuthStore } from '@/shared/lib/auth-store';
 import { formatNaira, useDb } from '@/mocks/db';
 import { toast } from '@/shared/lib/toast-store';
 import { formatDateTime, relativeTime, useNow } from '@/shared/lib/time';
-import type { AutomationRule, OrgSettings, SlaPolicy } from '@/mocks/types';
+import type { AutomationRule, OrgSettings } from '@/mocks/types';
 import { sectionTitle, settingsSections, type SettingsSection } from './model';
 import { useTourStore } from '@/features/tour/store';
 import { isLiveApi } from '@/shared/lib/live-api';
 import { useTeamMembers } from '@/features/team/hooks/useTeam';
-import { LiveApiKeys, LiveSla, NotConnectedNotice, SettingsGate, LiveNotificationPrefs } from './live';
+import { LiveApiKeys, NotConnectedNotice, SettingsGate, LiveNotificationPrefs } from './live';
 import { LIVE_SECTIONS, useLiveSection } from './hooks/useLiveSettings';
 import { MousePointerClick, PlayCircle } from 'lucide-react';
 
@@ -361,7 +360,7 @@ function General() {
 				<Card className="p-6">
 					<CardHeader
 						title="Business hours"
-						sub="SLA clocks run during these hours unless a policy is 24/7. Public holidays pause the clock."
+						sub="Your team's working hours. Public holidays are treated as days off."
 						action={
 							<Button
 								size="sm"
@@ -1088,7 +1087,7 @@ function Channels() {
 							/>
 						</span>
 					}
-					sub="Two-way, templates, CSAT"
+					sub="Two-way messages and templates"
 				>
 					<div className="grid gap-2 sm:grid-cols-2">
 						<Input
@@ -1227,255 +1226,6 @@ function Channels() {
 			</div>
 			<SaveBar dirty={dirty} onSave={save} onDiscard={discard} />
 		</Card>
-	);
-}
-
-function Sla({ orgSlug }: { orgSlug: string }) {
-	return isLiveApi() ? <LiveSla /> : <MockSla orgSlug={orgSlug} />;
-}
-
-function MockSla({ orgSlug }: { orgSlug: string }) {
-	const policies = useDb((s) => s.settings.slaPolicies);
-	const updatePolicy = useDb((s) => s.updateSlaPolicy);
-	const updateRow = useDb((s) => s.updateSlaRow);
-	const setSettings = useDb((s) => s.setSettings);
-	const [dirty, setDirty] = useState(false);
-	const row = (
-		policy: SlaPolicy,
-		i: number,
-		patch: Partial<SlaPolicy['rows'][number]>,
-	) => {
-		updateRow(policy.id, i, patch);
-		setDirty(true);
-	};
-	const fmtRes = (h: number) =>
-		(h >= 24 ? [h / 24, 'd'] : [h, 'h']) as [number, string];
-	const newPolicy = () => {
-		const name = window.prompt('Policy name');
-		if (!name) return;
-		setSettings('slaPolicies', [
-			...policies,
-			{
-				id: `pol_${Date.now()}`,
-				plan: 'Bronze',
-				name,
-				clients: 0,
-				p1AllHours: false,
-				escalateAt75: false,
-				rows: [
-					{
-						priority: 'P1',
-						desc: '',
-						responseMin: 60,
-						resolveHours: 24,
-						coverage: 'Business hours',
-						escalation: 'Reminder',
-					},
-					{
-						priority: 'P2 – P4',
-						desc: '',
-						responseMin: 240,
-						resolveHours: 120,
-						coverage: 'Business hours',
-						escalation: '—',
-					},
-				],
-			},
-		]);
-		toast(`Policy "${name}" created`, { tone: 'success' });
-	};
-	return (
-		<div>
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<h2 className="text-lg font-semibold">SLA policies</h2>
-					<p className="text-[13px] text-t2">
-						Response and resolution targets by contract plan and priority.
-						Clocks follow business hours unless marked 24/7; "Waiting on client"
-						pauses the clock.
-					</p>
-				</div>
-				<div className="flex gap-2">
-					<Link to="/$org/reports" params={{ org: orgSlug }} search={{}}>
-						<Button>Compliance report</Button>
-					</Link>
-					<Button variant="primary" onClick={newPolicy}>
-						<Plus size={15} aria-hidden /> New policy
-					</Button>
-				</div>
-			</div>
-			<div className="mt-4 space-y-4">
-				{policies.map((p) => (
-					<Card key={p.id} className="overflow-hidden">
-						<div className="flex flex-wrap items-center gap-3 px-5 py-3">
-							<Pill tone={p.plan === 'Gold' ? 'teal' : 'closed'}>{p.plan}</Pill>
-							<b className="text-[15px]">{p.name}</b>
-							<span className="text-xs text-t2">
-								· {p.clients} clients{p.note ? ` · ${p.note}` : ''}
-							</span>
-							<div className="ms-auto flex flex-wrap items-center gap-4 text-[13px]">
-								<label className="flex items-center gap-2">
-									<Switch
-										size="sm"
-										on={p.p1AllHours}
-										onChange={(v) => {
-											updatePolicy(p.id, { p1AllHours: v });
-											setDirty(true);
-										}}
-										label="P1 24/7"
-									/>{' '}
-									P1 24/7
-								</label>
-								<label className="flex items-center gap-2">
-									<Switch
-										size="sm"
-										on={p.escalateAt75}
-										onChange={(v) => {
-											updatePolicy(p.id, { escalateAt75: v });
-											setDirty(true);
-										}}
-										label="Escalate at 75%"
-									/>{' '}
-									Escalate at 75%
-								</label>
-							</div>
-						</div>
-						<table className="w-full text-[13px]">
-							<thead>
-								<tr className="bg-muted text-left text-[11px] font-semibold tracking-wider text-t2 uppercase">
-									<th className="px-5 py-2.5">Priority</th>
-									<th className="px-3 py-2.5">First response</th>
-									<th className="px-3 py-2.5">Resolution</th>
-									<th className="px-3 py-2.5">Coverage</th>
-									<th className="px-3 py-2.5">Escalation</th>
-									<th className="px-5 py-2.5 text-right">Compliance · 30d</th>
-								</tr>
-							</thead>
-							<tbody>
-								{p.rows.map((r, i) => {
-									const [rv, ru] = fmtRes(r.resolveHours);
-									const resp =
-										r.responseMin >= 60
-											? [r.responseMin / 60, 'h']
-											: [r.responseMin, 'min'];
-									return (
-										<tr key={r.priority} className="border-t border-border">
-											<td className="px-5 py-2.5">
-												<Pill
-													tone={
-														r.priority.startsWith('P1')
-															? 'critical'
-															: r.priority.startsWith('P2')
-																? 'high'
-																: r.priority.startsWith('P3')
-																	? 'medium'
-																	: 'low'
-													}
-												>
-													{r.priority}
-												</Pill>
-												{r.desc ? (
-													<span className="ms-2 text-xs text-t2">{r.desc}</span>
-												) : null}
-											</td>
-											<td className="px-3 py-2.5">
-												<span className="flex items-center gap-1.5">
-													<Input
-														type="number"
-														min={1}
-														value={resp[0] as number}
-														onChange={(e) =>
-															row(p, i, {
-																responseMin:
-																	Number(e.target.value) *
-																	(resp[1] === 'h' ? 60 : 1),
-															})
-														}
-														className="h-8 w-16"
-														aria-label={`${r.priority} response`}
-													/>{' '}
-													{resp[1]}
-												</span>
-											</td>
-											<td className="px-3 py-2.5">
-												<span className="flex items-center gap-1.5">
-													<Input
-														type="number"
-														min={1}
-														value={rv}
-														onChange={(e) =>
-															row(p, i, {
-																resolveHours:
-																	Number(e.target.value) *
-																	(ru === 'd' ? 24 : 1),
-															})
-														}
-														className="h-8 w-16"
-														aria-label={`${r.priority} resolution`}
-													/>{' '}
-													{ru}
-												</span>
-											</td>
-											<td className="px-3 py-2.5 text-t2">
-												{p.p1AllHours && r.priority.startsWith('P1')
-													? '24/7'
-													: r.coverage}
-											</td>
-											<td className="px-3 py-2.5 text-t2">
-												{p.escalateAt75 || r.escalation.includes('50')
-													? r.escalation
-													: '—'}
-											</td>
-											<td
-												className={cn(
-													'tabular px-5 py-2.5 text-right font-semibold',
-													r.compliance == null
-														? 'text-t3'
-														: r.compliance < 90
-															? 'text-high-fg'
-															: 'text-success-fg',
-												)}
-											>
-												{r.compliance != null ? `${r.compliance}%` : '—'}
-											</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</table>
-					</Card>
-				))}
-				<p className="flex items-center gap-2 text-[13px] text-t2">
-					<Zap size={14} className="text-warning" aria-hidden /> Kano Textiles
-					Plc (Bronze) has 3 P1 breaches this month — consider moving them to
-					Silver at renewal on 30 Sep.
-					<Link
-						to="/$org/customers/$clientId"
-						params={{ org: orgSlug, clientId: 'c_kano' }}
-						search={{}}
-						className="ms-auto text-brand-600 hover:underline"
-					>
-						Open client
-					</Link>
-				</p>
-				{dirty ? (
-					<div className="flex justify-end">
-						<Button
-							variant="primary"
-							onClick={() => {
-								setDirty(false);
-								toast('SLA policies saved', {
-									tone: 'success',
-									description: 'Applies to new tickets immediately.',
-								});
-							}}
-						>
-							Save changes
-						</Button>
-					</div>
-				) : null}
-			</div>
-		</div>
 	);
 }
 
@@ -1759,7 +1509,6 @@ function RuleDialog({
 								'Ticket created',
 								'Ticket created via WhatsApp',
 								'Status changed',
-								'SLA clock reaches 75%',
 								'Comment added by client',
 								'Daily at 02:00',
 							].map((t) => (
@@ -1774,7 +1523,7 @@ function RuleDialog({
 							id={id}
 							value={r.condition}
 							onChange={(e) => setR({ ...r, condition: e.target.value })}
-							placeholder="e.g. priority is P1 and client plan is Gold"
+							placeholder="e.g. priority is P1"
 						/>
 					)}
 				</Field>
@@ -1790,286 +1539,6 @@ function RuleDialog({
 				</Field>
 			</div>
 		</Dialog>
-	);
-}
-
-function Csat() {
-	const { draft: c, setDraft, dirty, save, discard } = useDraft('csat');
-	return (
-		<Card className="p-6">
-			<CardHeader
-				title="CSAT surveys"
-				sub="Sent after a ticket is resolved. Low scores open a follow-up task for the account manager."
-			/>
-			{isLiveApi() && <NotConnectedNotice />}
-			<div className="mt-2">
-				<Row label="Send surveys">
-					<Switch
-						on={c.enabled}
-						onChange={(v) => setDraft({ ...c, enabled: v })}
-						label="CSAT enabled"
-					/>
-				</Row>
-				<Row label="Channel">
-					<Select
-						value={c.channel}
-						onChange={(e) => setDraft({ ...c, channel: e.target.value })}
-						className="w-72"
-						aria-label="Channel"
-					>
-						<option>WhatsApp, then email</option>
-						<option>WhatsApp only</option>
-						<option>Email only</option>
-						<option>Portal only</option>
-					</Select>
-				</Row>
-				<Row label="Delay after resolution">
-					<div className="flex items-center gap-2">
-						<Input
-							type="number"
-							min={0}
-							value={c.delayHours}
-							onChange={(e) =>
-								setDraft({ ...c, delayHours: Number(e.target.value) })
-							}
-							className="w-24"
-							aria-label="Delay hours"
-						/>
-						<span className="text-[13px] text-t2">hours</span>
-					</div>
-				</Row>
-				<Row label="Question" sub="{key} is replaced with the ticket key">
-					<Input
-						value={c.question}
-						onChange={(e) => setDraft({ ...c, question: e.target.value })}
-						aria-label="Question"
-					/>
-				</Row>
-				<Row label="Follow up when rating is below">
-					<Select
-						value={String(c.followUpBelow)}
-						onChange={(e) =>
-							setDraft({ ...c, followUpBelow: Number(e.target.value) })
-						}
-						className="w-32"
-						aria-label="Follow-up threshold"
-					>
-						{[2, 3, 4].map((n) => (
-							<option key={n} value={n}>
-								{n}
-							</option>
-						))}
-					</Select>
-				</Row>
-				<Row label="Preview">
-					<div className="max-w-sm rounded-[10px] bg-success-bg px-3.5 py-2.5 text-[13px] text-t1">
-						{c.question.replace('{key}', 'KS-2043')}
-					</div>
-				</Row>
-			</div>
-			<SaveBar dirty={dirty} onSave={save} onDiscard={discard} />
-		</Card>
-	);
-}
-
-function Plans() {
-	const plans = useDb((s) => s.settings.plans);
-	const setSettings = useDb((s) => s.setSettings);
-	return (
-		<Card className="p-6">
-			<CardHeader
-				title="Contract plans"
-				sub="Defaults applied when a client is created. Existing contracts keep their own terms."
-			/>
-			{isLiveApi() && <NotConnectedNotice />}
-			<div className="mt-4 grid gap-4 md:grid-cols-3">
-				{plans.map((p, i) => (
-					<div
-						key={p.tier}
-						className={cn(
-							'rounded-[12px] border p-4',
-							p.tier === 'Gold'
-								? 'border-brand-600 bg-brand-100/40'
-								: 'border-border-strong',
-						)}
-					>
-						<div className="flex items-center justify-between">
-							<b className="text-[15px]">{p.name}</b>
-							<Pill tone={p.tier === 'Gold' ? 'teal' : 'closed'}>{p.tier}</Pill>
-						</div>
-						<div className="mt-3 space-y-2 text-[13px]">
-							<Field label="Monthly (₦)">
-								{(id) => (
-									<Input
-										id={id}
-										type="number"
-										value={p.monthly}
-										onChange={(e) =>
-											setSettings(
-												'plans',
-												plans.map((x, j) =>
-													j === i
-														? { ...x, monthly: Number(e.target.value) }
-														: x,
-												),
-											)
-										}
-										className="h-9"
-									/>
-								)}
-							</Field>
-							<Field label="Hours included">
-								{(id) => (
-									<Input
-										id={id}
-										type="number"
-										value={p.hours}
-										onChange={(e) =>
-											setSettings(
-												'plans',
-												plans.map((x, j) =>
-													j === i ? { ...x, hours: Number(e.target.value) } : x,
-												),
-											)
-										}
-										className="h-9"
-									/>
-								)}
-							</Field>
-							<Field label="Overage (₦/h)">
-								{(id) => (
-									<Input
-										id={id}
-										type="number"
-										value={p.overage}
-										onChange={(e) =>
-											setSettings(
-												'plans',
-												plans.map((x, j) =>
-													j === i
-														? { ...x, overage: Number(e.target.value) }
-														: x,
-												),
-											)
-										}
-										className="h-9"
-									/>
-								)}
-							</Field>
-							<p className="text-xs text-t2">{p.description}</p>
-						</div>
-					</div>
-				))}
-			</div>
-			<div className="mt-4 flex justify-end">
-				<Button
-					variant="primary"
-					onClick={() => toast('Contract plans saved', { tone: 'success' })}
-				>
-					Save changes
-				</Button>
-			</div>
-		</Card>
-	);
-}
-
-function Invoicing() {
-	const { draft: inv, setDraft, dirty, save, discard } = useDraft('invoicing');
-	const g = useDb((s) => s.settings.general);
-	return (
-		<Card className="p-6">
-			<CardHeader
-				title="Invoicing & tax"
-				sub={`VAT ${g.vatPct}% is added to every invoice. ${g.rc} · ${g.tin} appear in the footer.`}
-			/>
-			{isLiveApi() && <NotConnectedNotice />}
-			<div className="mt-2">
-				<Row label="Invoice prefix">
-					<Input
-						value={inv.prefix}
-						onChange={(e) => setDraft({ ...inv, prefix: e.target.value })}
-						className="w-32 font-mono"
-						aria-label="Invoice prefix"
-					/>
-				</Row>
-				<Row label="Payment terms">
-					<div className="flex items-center gap-2">
-						<Input
-							type="number"
-							value={inv.dueDays}
-							onChange={(e) =>
-								setDraft({ ...inv, dueDays: Number(e.target.value) })
-							}
-							className="w-24"
-							aria-label="Due days"
-						/>
-						<span className="text-[13px] text-t2">days from issue</span>
-					</div>
-				</Row>
-				<Row label="Bank details" sub="Shown on invoices for transfers">
-					<div className="grid gap-2 sm:grid-cols-3">
-						<Input
-							value={inv.bankName}
-							onChange={(e) => setDraft({ ...inv, bankName: e.target.value })}
-							aria-label="Bank"
-						/>
-						<Input
-							value={inv.bankAccount}
-							onChange={(e) =>
-								setDraft({ ...inv, bankAccount: e.target.value })
-							}
-							className="font-mono"
-							aria-label="Account number"
-						/>
-						<Input
-							value={inv.accountName}
-							onChange={(e) =>
-								setDraft({ ...inv, accountName: e.target.value })
-							}
-							aria-label="Account name"
-						/>
-					</div>
-				</Row>
-				<Row label="Reminders" sub="Days relative to due date">
-					<div className="flex flex-wrap gap-1.5">
-						{[14, 7, 3, 1, -1, -3, -7].map((d) => {
-							const on = inv.reminderDays.includes(d);
-							return (
-								<button
-									key={d}
-									type="button"
-									onClick={() =>
-										setDraft({
-											...inv,
-											reminderDays: on
-												? inv.reminderDays.filter((x) => x !== d)
-												: [...inv.reminderDays, d].sort((a, b) => b - a),
-										})
-									}
-									className={cn(
-										'rounded-sm px-3 py-1.5 text-[13px]',
-										on
-											? 'bg-brand-100 font-medium text-brand-900'
-											: 'border border-border-strong text-t2',
-									)}
-									aria-pressed={on}
-								>
-									{d > 0 ? `${d}d before` : `${-d}d after`}
-								</button>
-							);
-						})}
-					</div>
-				</Row>
-				<Row label="Show TIN on invoices">
-					<Switch
-						on={inv.vatNumberShown}
-						onChange={(v) => setDraft({ ...inv, vatNumberShown: v })}
-						label="Show TIN"
-					/>
-				</Row>
-			</div>
-			<SaveBar dirty={dirty} onSave={save} onDiscard={discard} />
-		</Card>
 	);
 }
 
@@ -2100,16 +1569,6 @@ function Portal() {
 							'allowAttachments',
 							'Attachments on requests',
 							'Photos and logs up to 25 MB',
-						],
-						[
-							'showSla',
-							'Show SLA timers',
-							'Response and resolution targets on each ticket',
-						],
-						[
-							'csatOnPortal',
-							'CSAT on the portal',
-							'Rate resolved tickets in the portal as well as WhatsApp',
 						],
 					] as const
 				).map(([k, l, s]) => (
@@ -2398,8 +1857,7 @@ function ExportNdpr() {
 				<div className="mt-4 flex flex-wrap gap-2">
 					{[
 						'Tickets & comments',
-						'Clients & contracts',
-						'Assets',
+						'Clients & contacts',
 						'Audit log',
 					].map((x) => (
 						<label key={x} className="flex items-center gap-2 text-[13px]">
@@ -2531,22 +1989,14 @@ export function SettingsPage() {
 				return <Audit />;
 			case 'channels':
 				return <Channels />;
-			case 'sla':
-				return <Sla orgSlug={org.slug} />;
 			case 'ticket-types':
 				return <TicketTypes />;
 			case 'business-hours':
 				return <SettingsGate><General /></SettingsGate>;
 			case 'automation':
 				return <Automation />;
-			case 'csat':
-				return <Csat />;
 			case 'notifications':
 				return <NotifPrefs />;
-			case 'plans':
-				return <Plans />;
-			case 'invoicing':
-				return <Invoicing />;
 			case 'portal':
 				return <Portal />;
 			case 'integrations':
@@ -2620,7 +2070,7 @@ export function SettingsPage() {
 						</div>
 					))}
 				</Card>
-				<div data-tour={section === 'sla' ? 'settings-sla' : undefined}>
+				<div>
 					{isLiveApi() && !LIVE_SECTIONS.has(section) ? <NotConnectedNotice /> : null}
 					{body}
 				</div>

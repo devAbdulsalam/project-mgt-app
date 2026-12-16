@@ -52,12 +52,19 @@ export function useMyAccess(orgSlug: string) {
 		staleTime: 60_000,
 	});
 	const role = (query.data?.active_org?.role ?? 'viewer') as AccessRole;
+	const effective = live ? role : ('owner' as AccessRole);
 	return {
 		/** Mock mode has no permissions to enforce. */
 		can: (permission: string) => (live ? Boolean(query.data?.permissions.includes(permission)) : true),
-		role: live ? role : ('owner' as AccessRole),
-		/** Roles this person may hand out: never above their own. */
-		grantable: accessRoles.filter((r) => !live || RANK[r.id] <= RANK[role]),
+		role: effective,
+		/**
+		 * Roles this person may hand out. There is one owner, so never that; and
+		 * only the owner gives admin access.
+		 */
+		grantable: accessRoles.filter((r) => r.id !== 'owner' && (r.id !== 'admin' || effective === 'owner') && (!live || RANK[r.id] <= RANK[role])),
+		/** Whether this person may change `target`: admins and the owner are the owner's to manage. */
+		mayManage: (target: TeamMember) =>
+			!live || ((target.accessRole !== 'admin' && target.accessRole !== 'owner') || effective === 'owner') && target.accessRole !== 'owner',
 	};
 }
 
@@ -94,8 +101,10 @@ export interface InviteRow {
 	email: string;
 	name?: string;
 	role: AccessRole;
-	/** Required when role is client: the company they log in for. */
+	/** For a client: the company they log in for (else taken from a chosen project's client). */
 	clientId?: string;
+	/** Projects they join straight away. */
+	projectIds?: string[];
 }
 
 export interface TeamActions {
@@ -105,6 +114,8 @@ export interface TeamActions {
 	setRole: (member: TeamMember, role: AccessRole, clientId?: string) => Promise<boolean>;
 	resendInvite: (member: TeamMember) => Promise<void>;
 	resetPassword: (member: TeamMember) => Promise<void>;
+	/** Adds the person to a project, or takes them off it. */
+	setProject: (member: TeamMember, project: { key: string; name: string }, on: boolean) => Promise<boolean>;
 }
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
@@ -122,7 +133,15 @@ export function useTeamActions(orgSlug: string): TeamActions {
 			const refused: { email: string; message: string }[] = [];
 			for (const row of rows) {
 				try {
-					await api.post(`/orgs/${orgSlug}/members`, { json: { email: row.email, name: row.name || undefined, role: row.role, client_id: row.role === 'client' ? row.clientId : undefined } });
+					await api.post(`/orgs/${orgSlug}/members`, {
+						json: {
+							email: row.email,
+							name: row.name || undefined,
+							role: row.role,
+							client_id: row.role === 'client' ? row.clientId || undefined : undefined,
+							project_ids: row.projectIds?.length ? row.projectIds : undefined,
+						},
+					});
 				} catch (err) {
 					const fieldMessage = err instanceof ApiError ? Object.values(err.fieldErrors)[0]?.[0] : undefined;
 					refused.push({ email: row.email, message: fieldMessage ?? messageOf(err, 'Could not send that invitation.') });
@@ -180,6 +199,19 @@ export function useTeamActions(orgSlug: string): TeamActions {
 				}
 			}
 			await refresh();
+		},
+
+		async setProject(member, project, on) {
+			try {
+				if (on) await api.put(`/orgs/${orgSlug}/projects/${project.key}/members/${member.id}`, { json: { role: 'contributor' } });
+				else await api.del(`/orgs/${orgSlug}/projects/${project.key}/members/${member.id}`);
+				await refresh();
+				toast(on ? `${member.name} added to ${project.name}` : `${member.name} removed from ${project.name}`, { tone: 'success' });
+				return true;
+			} catch (err) {
+				toast(messageOf(err, `Could not update ${member.name}'s projects.`), { tone: 'danger' });
+				return false;
+			}
 		},
 
 		async resetPassword(member) {

@@ -1,34 +1,31 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ChevronDown, Filter, Plus, CalendarDays } from 'lucide-react';
+import { ChevronDown, Filter, Plus } from 'lucide-react';
 import { AppShell, MobileHeader } from '@/shared/layouts/AppShell';
 import { Button, Card, DarkChips, EmptyState, Kbd, Menu, PillTabs, PriorityPill, StatusPill, TypeDot } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore } from '@/shared/lib/auth-store';
 import { usePaletteStore } from '@/shared/lib/palette-store';
-import { useNow, dueLabel } from '@/shared/lib/time';
-import { slaRunning } from '@/mocks/db';
+import { useNow } from '@/shared/lib/time';
 import { allPriorities } from '@/mocks/seed';
 import type { Priority } from '@/mocks/types';
 import { priorityLabel } from '@/shared/ui/meta';
-import { SlaCountdown } from '@/features/tickets/components/TicketBits';
 import { TicketCards } from '@/features/tickets/components/TicketCards';
 import { TicketDetail } from '@/features/tickets/components/TicketDetail';
 import { CreateTicketDialog } from '@/features/tickets/components/CreateTicketDialog';
 import { useActor } from '@/features/tickets/hooks/useActor';
 import { useTicketActions } from '@/features/tickets/hooks/useTicketActions';
 import { useMyWork } from '../hooks/useMyWork';
-import { useTodaySchedule } from '../hooks/useTodaySchedule';
 
 import { inboxTabs, type InboxSearch, type InboxTab } from '../model';
 
 const labels: Record<InboxTab, string> = { assigned: 'Assigned', mentioned: 'Mentioned', watching: 'Watching', created: 'Created by me' };
-
-const todayEvents = [
-	{ time: '10:00', title: 'Sprint stand-up', sub: 'PayBridge team', color: '#2e6f86' },
-	{ time: '14:00', title: 'Fibre fault follow-up · KS-2043', sub: 'Ikeja branch · comms room', color: '#e0a100' },
-	{ time: '16:30', title: 'Roadmap review', sub: 'with Kemi, Yemi', color: '#6b3fa0' },
-];
+const emptyText: Record<InboxTab, string> = {
+	assigned: 'No tickets assigned to you.',
+	mentioned: 'Nobody has mentioned you yet.',
+	watching: "You're not watching any open tickets.",
+	created: "You haven't created any tickets yet.",
+};
 
 export function MyWorkPage() {
 	const org = useAuthStore((s) => s.org)!;
@@ -43,8 +40,7 @@ export function MyWorkPage() {
 	const [focus, setFocus] = useState(0);
 	const [creating, setCreating] = useState(false);
 
-	const { list, counts, atRisk, loading } = useMyWork(org.slug, user.id, search);
-	const today = useTodaySchedule(org.slug, todayEvents).events;
+	const { list, counts, loading } = useMyWork(org.slug, user.id, search);
 	const needYou = counts.assigned + counts.mentioned;
 
 	const setSearch = (patch: Partial<InboxSearch>) => navigate({ to: '/$org/inbox', params: { org: org.slug }, search: { ...search, ...patch }, replace: true });
@@ -115,19 +111,18 @@ export function MyWorkPage() {
 					<div className="flex items-center justify-between px-5 pt-4 pb-2.5">
 						<h3 className="text-sm font-semibold">{search.tab === 'assigned' ? 'Assigned to me' : search.tab === 'mentioned' ? 'Mentions' : search.tab === 'watching' ? 'Watching' : 'Created by me'}</h3>
 						<span className="text-xs text-t2">
-							Sorted by due · <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>↵</Kbd> open · <Kbd>A</Kbd> assign · <Kbd>⌘K</Kbd> actions
+							Sorted by priority · <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>↵</Kbd> open · <Kbd>A</Kbd> assign · <Kbd>⌘K</Kbd> actions
 						</span>
 					</div>
 					{list.length === 0 && loading ? (
 						<p className="px-5 py-8 text-center text-[13px] text-t3">Loading your work…</p>
 					) : list.length === 0 ? (
 						<EmptyState title="Nothing here" action={<Button onClick={() => openPalette(true)}>Open command palette</Button>}>
-							You're all caught up in this view.
+							{emptyText[search.tab]}
 						</EmptyState>
 					) : (
 						<ul>
 							{list.map((t, i) => {
-								const due = t.dueAt ? dueLabel(t.dueAt, now) : undefined;
 								return (
 									<li key={t.key}>
 										<button
@@ -142,11 +137,7 @@ export function MyWorkPage() {
 											<PriorityPill priority={t.priority} long />
 											<StatusPill status={t.status} />
 											<span className="w-[80px] text-right text-xs">
-												{t.sla && slaRunning(t) ? (
-													<SlaCountdown ticket={t} now={now} />
-												) : due ? (
-													<span className={due.tone === 'muted' ? 'text-t2' : 'font-semibold text-high-fg'}>{due.label}</span>
-												) : t.sprint ? (
+												{t.sprint ? (
 													<span className="text-t2">{t.sprint}</span>
 												) : (
 													<span className="text-t3">—</span>
@@ -161,37 +152,15 @@ export function MyWorkPage() {
 				</Card>
 
 				<div className="lg:hidden" data-tour="m-mywork">
-					{list.length === 0 ? <div className="card"><EmptyState title="Nothing here">You're all caught up in this view.</EmptyState></div> : <TicketCards tickets={list} now={now} onOpen={openTicket} />}
+					{list.length === 0 ? <div className="card"><EmptyState title="Nothing here">{emptyText[search.tab]}</EmptyState></div> : <TicketCards tickets={list} now={now} onOpen={openTicket} />}
 				</div>
 
 				<div className="space-y-4">
 					<Card className="p-5">
-						<div className="flex items-center justify-between">
-							<div>
-								<h3 className="text-sm font-semibold">Today</h3>
-								<p className="text-xs text-t2">{today.length} event{today.length === 1 ? '' : 's'}</p>
-							</div>
-							<CalendarDays size={16} className="text-t3" aria-hidden />
-						</div>
-						<ul className="mt-3 space-y-2.5 text-[13px]">
-							{today.length === 0 ? <li className="text-xs text-t3">Nothing scheduled today.</li> : null}
-							{today.map((e) => (
-								<li key={`${e.time}-${e.title}`} className="flex items-center gap-3">
-									<span className="tabular w-11 text-xs text-t2">{e.time}</span>
-									<span className="h-7 w-[3px] rounded-sm" style={{ background: e.color }} aria-hidden />
-									<span>
-										{e.title}
-										<span className="block text-xs text-t2">{e.sub}</span>
-									</span>
-								</li>
-							))}
-						</ul>
-					</Card>
-					<Card className="p-5">
 						<h3 className="text-sm font-semibold">At a glance</h3>
 						<dl className="mt-3 grid grid-cols-2 gap-3 text-[13px]">
 							<div className="rounded-sm bg-muted p-3"><dt className="text-xs text-t2">Assigned to me</dt><dd className="tabular text-xl font-semibold">{counts.assigned}</dd></div>
-							<div className="rounded-sm bg-muted p-3"><dt className="text-xs text-t2">SLA at risk</dt><dd className="tabular text-xl font-semibold text-high-fg">{atRisk ?? list.filter((t) => t.sla && slaRunning(t) && t.sla.resolveDueAt - now < 2 * 3600_000).length}</dd></div>
+							<div className="rounded-sm bg-muted p-3"><dt className="text-xs text-t2">Created by me</dt><dd className="tabular text-xl font-semibold">{counts.created}</dd></div>
 							<div className="rounded-sm bg-muted p-3"><dt className="text-xs text-t2">Mentions</dt><dd className="tabular text-xl font-semibold">{counts.mentioned}</dd></div>
 							<div className="rounded-sm bg-muted p-3"><dt className="text-xs text-t2">Watching</dt><dd className="tabular text-xl font-semibold">{counts.watching}</dd></div>
 						</dl>

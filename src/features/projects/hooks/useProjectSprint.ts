@@ -1,6 +1,6 @@
 // The project's active sprint, from whichever source is active.
 //
-// Board, calendar and workload all want it. The overview hook already knows how
+// Board and workload both want it. The overview hook already knows how
 // to get it from either place, so this only narrows that to the one field.
 
 import { useProjectOverview } from './useProjectOverview';

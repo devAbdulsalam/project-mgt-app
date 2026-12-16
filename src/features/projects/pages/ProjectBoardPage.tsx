@@ -12,8 +12,6 @@ import { useProjectTickets } from '@/features/tickets/hooks/useProjectTickets';
 import { useTicketActions } from '@/features/tickets/hooks/useTicketActions';
 import { TicketDetail } from '@/features/tickets/components/TicketDetail';
 import { CreateTicketDialog } from '@/features/tickets/components/CreateTicketDialog';
-import { SlaCountdown } from '@/features/tickets/components/TicketBits';
-import { useNow } from '@/shared/lib/time';
 
 import type { BoardSearch } from '../model';
 import { useProject } from '../hooks/useProject';
@@ -37,7 +35,7 @@ const serviceColumns: Column[] = [
 	{ id: 'done', title: 'Resolved', statuses: ['Resolved', 'Closed'], target: 'Resolved' },
 ];
 
-function BoardCard({ t, now, onOpen, dragging, onDragStart, onDragEnd }: { t: Ticket; now: number; onOpen: () => void; dragging: boolean; onDragStart: () => void; onDragEnd: () => void }) {
+function BoardCard({ t, onOpen, dragging, onDragStart, onDragEnd }: { t: Ticket; onOpen: () => void; dragging: boolean; onDragStart: () => void; onDragEnd: () => void }) {
 	const m = memberById(t.assigneeId);
 	const done = t.subtasks.filter((s) => s.done).length;
 	return (
@@ -57,7 +55,6 @@ function BoardCard({ t, now, onOpen, dragging, onDragStart, onDragEnd }: { t: Ti
 			<div className="mt-2.5 flex items-center gap-2 text-xs text-t2">
 				{t.subtasks.length ? <span>{done}/{t.subtasks.length} sub-tasks</span> : null}
 				{t.storyPoints ? <span className="rounded-full bg-muted px-1.5 font-semibold">{t.storyPoints}</span> : null}
-				{t.sla ? <SlaCountdown ticket={t} now={now} /> : null}
 				<span className="ms-auto">{m ? <Avatar name={m.name} tint={m.tint} src={m.avatarUrl} size="sm" /> : <span className="grid size-6 place-items-center rounded-full bg-muted text-[10px] text-t3">?</span>}</span>
 			</div>
 		</div>
@@ -75,7 +72,6 @@ export function ProjectBoardPage() {
 	// Epics are containers, not cards; they have their own view.
 	const tickets = useMemo(() => projectTickets.filter((t) => t.type !== 'epic'), [projectTickets]);
 	const actions = useTicketActions(org.slug);
-	const now = useNow(30_000);
 	const [dragKey, setDragKey] = useState<string>();
 	const [overCol, setOverCol] = useState<string>();
 	const [creating, setCreating] = useState(false);
@@ -141,7 +137,7 @@ export function ProjectBoardPage() {
 							</header>
 							<div className="flex flex-1 flex-col gap-2">
 								{items.map((t) => (
-									<BoardCard key={t.key} t={t} now={now} onOpen={() => setSearch({ panel: t.key })} dragging={dragKey === t.key} onDragStart={() => setDragKey(t.key)} onDragEnd={() => { setDragKey(undefined); setOverCol(undefined); }} />
+									<BoardCard key={t.key} t={t} onOpen={() => setSearch({ panel: t.key })} dragging={dragKey === t.key} onDragStart={() => setDragKey(t.key)} onDragEnd={() => { setDragKey(undefined); setOverCol(undefined); }} />
 								))}
 								{items.length === 0 ? <div className="rounded-[10px] border border-dashed border-border-strong p-4 text-center text-xs text-t3">{dragging ? (canDrop ? `Drop to move to ${col.target}` : 'Not allowed from here') : 'Empty'}</div> : null}
 							</div>
@@ -159,7 +155,7 @@ export function ProjectBoardPage() {
 				</div>
 				<div className="space-y-2">
 					{visible.filter((t) => columns[mobileCol]!.statuses.includes(t.status)).map((t) => (
-						<BoardCard key={t.key} t={t} now={now} onOpen={() => setSearch({ panel: t.key })} dragging={false} onDragStart={() => {}} onDragEnd={() => {}} />
+						<BoardCard key={t.key} t={t} onOpen={() => setSearch({ panel: t.key })} dragging={false} onDragStart={() => {}} onDragEnd={() => {}} />
 					))}
 					{visible.filter((t) => columns[mobileCol]!.statuses.includes(t.status)).length === 0 ? <Card><EmptyState title="Nothing here" /></Card> : null}
 				</div>

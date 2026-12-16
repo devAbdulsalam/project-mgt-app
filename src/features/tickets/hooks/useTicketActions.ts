@@ -39,7 +39,7 @@ export interface TicketActions {
 	toggleWatch: (ticket: Ticket) => Promise<void>;
 	logTime: (ticket: Ticket, minutes: number) => Promise<void>;
 	deleteTicket: (ticket: Ticket) => Promise<void>;
-	/** Escape hatch for properties with no dedicated action (due date, points). */
+	/** Escape hatch for properties with no dedicated action (story points). */
 	patchFields: (ticket: Ticket, fields: Record<string, unknown>) => Promise<void>;
 }
 
@@ -144,7 +144,6 @@ export function useTicketActions(orgSlugArg?: string): TicketActions {
 			async patchFields(ticket, fields) {
 				// The mock store keeps camelCase domain fields.
 				const patchBody: Record<string, unknown> = {};
-				if ('due_at' in fields) patchBody.dueAt = fields.due_at ? Date.parse(String(fields.due_at)) : undefined;
 				if ('story_points' in fields) patchBody.storyPoints = fields.story_points ?? undefined;
 				db.updateTicket(ticket.key, patchBody, actor);
 			},

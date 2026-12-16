@@ -30,18 +30,14 @@ interface NotificationListDto {
 	unread: number;
 }
 
-/**
- * The backend distinguishes more kinds than the UI renders, so several map onto
- * one. `sla_at_risk` and `sla_breached` are both "sla" to a reader deciding
- * what to look at.
- */
+/** The backend distinguishes more kinds than the UI renders, so several map onto one. */
 const KIND_MAP: Record<string, NotificationKind> = {
 	mention: 'mention',
 	assigned: 'assigned',
 	commented: 'mention',
 	status_changed: 'status',
-	sla_at_risk: 'sla',
-	sla_breached: 'sla',
+	sla_at_risk: 'status',
+	sla_breached: 'status',
 	visit_scheduled: 'status',
 	invoice_due: 'status',
 };
@@ -152,13 +148,11 @@ interface PrefsDto {
 
 /**
  * The UI groups preferences by topic; the backend keys them by notification
- * kind. One UI switch can therefore cover two kinds — "SLA alerts" covers both
- * at-risk and breached. `email` marks the topics whose row promises email too.
+ * kind. One UI switch can therefore cover several kinds. `email` marks the topics whose row promises email too.
  */
 const TOPICS = {
 	mentions: { kinds: ['mention', 'commented'], email: true },
 	assignments: { kinds: ['assigned'], email: false },
-	sla: { kinds: ['sla_at_risk', 'sla_breached'], email: true },
 	statusChanges: { kinds: ['status_changed'], email: false },
 } as const;
 

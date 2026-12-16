@@ -149,8 +149,8 @@ export function NotificationsSection({ project }: { project: Project }) {
 
 // ---------------- Automation ----------------
 
-const triggers = ['Issue created', 'Status changed', 'Comment added', 'Due date in 24h', 'SLA at 75%', 'Daily at 09:00'];
-const actions = ['Assign to project lead', 'Assign to the site engineer', 'Transition to Closed', 'Notify lead via WhatsApp', 'Post to Slack channel', 'Add label', 'Comment and mention assignee', 'Set priority to P1'];
+const triggers = ['Issue created', 'Status changed', 'Comment added', 'Daily at 09:00'];
+const actions = ['Assign to project lead', 'Transition to Closed', 'Notify lead via WhatsApp', 'Post to Slack channel', 'Add label', 'Comment and mention assignee', 'Set priority to P1'];
 
 export function AutomationSection({ project }: { project: Project }) {
 	const { draft, commit } = useSectionDraft(project, 'automation');
@@ -182,7 +182,7 @@ export function AutomationSection({ project }: { project: Project }) {
 				{draft.length === 0 ? <li className="py-6 text-center text-[13px] text-t3">No rules yet.</li> : null}
 			</ul>
 			<Dialog open={adding} onClose={() => setAdding(false)} title="New automation rule" width="max-w-[520px]" footer={<><Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button><Button variant="primary" onClick={add}>Create rule</Button></>}>
-				<label className="block text-[13px]">Name<Input value={nr.name} onChange={(e) => setNr({ ...nr, name: e.target.value })} className="mt-1" placeholder="e.g. Escalate P1 at 75% SLA" autoFocus /></label>
+				<label className="block text-[13px]">Name<Input value={nr.name} onChange={(e) => setNr({ ...nr, name: e.target.value })} className="mt-1" placeholder="e.g. Tell the lead about P1s" autoFocus /></label>
 				<div className="mt-3 grid gap-3 sm:grid-cols-2">
 					<label className="text-[13px]">When<Select value={nr.trigger} onChange={(e) => setNr({ ...nr, trigger: e.target.value })} className="mt-1">{triggers.map((t) => <option key={t}>{t}</option>)}</Select></label>
 					<label className="text-[13px]">Then<Select value={nr.action} onChange={(e) => setNr({ ...nr, action: e.target.value })} className="mt-1">{actions.map((a) => <option key={a}>{a}</option>)}</Select></label>

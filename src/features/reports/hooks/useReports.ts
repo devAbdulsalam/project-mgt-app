@@ -22,8 +22,6 @@ interface ServiceDto {
 		first_response_min_previous: number | null;
 		resolution_min: number | null;
 		resolution_min_previous: number | null;
-		sla_met_pct: number | null;
-		sla_met_pct_previous: number | null;
 		logged_hours: number;
 	};
 	resolution: { bucket: string; p1: number | null; p2: number | null; p3: number | null }[];
@@ -86,8 +84,6 @@ function serviceFromDto(dto: ServiceDto, timeZone: string): ServiceReport {
 			{ label: 'Tickets resolved', value: k.resolved.toLocaleString(), sub: percentDelta(k.resolved, k.resolved_previous), tone: k.resolved >= k.resolved_previous ? 'good' : 'bad' },
 			{ label: 'Median first response', value: duration(k.first_response_min), sub: minDelta(k.first_response_min, k.first_response_min_previous, 'min'), tone: tone(k.first_response_min, k.first_response_min_previous, true) },
 			{ label: 'Median resolution', value: duration(k.resolution_min), sub: minDelta(k.resolution_min, k.resolution_min_previous, 'min'), tone: tone(k.resolution_min, k.resolution_min_previous, true) },
-			{ label: 'SLA met', value: k.sla_met_pct === null ? '—' : `${k.sla_met_pct}%`, sub: k.sla_met_pct !== null && k.sla_met_pct_previous !== null ? `${Math.round((k.sla_met_pct - k.sla_met_pct_previous) * 10) / 10}% vs prev` : 'no earlier period', tone: tone(k.sla_met_pct, k.sla_met_pct_previous, false) },
-			{ label: 'CSAT', value: '—', sub: 'No ratings collected', tone: 'muted' },
 			{ label: 'Logged hours', value: `${k.logged_hours.toLocaleString()}h`, sub: 'From time entries', tone: 'muted' },
 		],
 		resolution: dto.resolution.map((r) => ({ day: dayMonth(r.bucket, timeZone), p1: r.p1, p2: r.p2, p3: r.p3 })),
@@ -95,7 +91,6 @@ function serviceFromDto(dto: ServiceDto, timeZone: string): ServiceReport {
 		heatMax,
 		utilisation: dto.utilisation.map((u) => ({ id: u.user_id, name: u.name, billable: u.billable_pct, travel: u.travel_pct, idle: u.idle_pct })),
 		categories: dto.categories.map((c) => ({ name: c.name, count: c.count, avg: c.avg_resolution_min === null ? '—' : duration(c.avg_resolution_min) })),
-		csat: [],
 		insight: peak ? `Busiest: ${DAYS[peak.dow - 1]} ${String(peak.hour).padStart(2, '0')}:00 (${peak.count} tickets in the hour).` : 'Not enough tickets in this period to show a pattern.',
 	};
 }
@@ -133,7 +128,7 @@ export interface ReportState<T> {
 	error: Error | null;
 }
 
-const EMPTY_SERVICE: ServiceReport = { kpis: [], resolution: [], heat: Array.from({ length: 6 }, () => Array.from({ length: 12 }, () => 0)), utilisation: [], categories: [], csat: [], insight: '' };
+const EMPTY_SERVICE: ServiceReport = { kpis: [], resolution: [], heat: Array.from({ length: 6 }, () => Array.from({ length: 12 }, () => 0)), utilisation: [], categories: [], insight: '' };
 const EMPTY_PROJECTS: ProjectsReport = { kpis: [], velocity: [], cycle: [], epics: [] };
 
 export function useServiceReport(orgSlug: string, timeZone: string, range: Range, clientId: string | undefined, mockClientScale: number, active: boolean): ReportState<ServiceReport> {

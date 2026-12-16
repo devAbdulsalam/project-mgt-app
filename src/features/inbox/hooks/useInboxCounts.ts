@@ -1,4 +1,4 @@
-// The numbers on the My work tabs, and the at-risk figure, from the API.
+// The numbers on the My work tabs, from the API.
 //
 // One request counts all of them with the same filter builder the list uses, so
 // a badge never disagrees with the list behind it. Inert in mock mode.
@@ -12,8 +12,6 @@ export interface InboxCounts {
 	mentioned: number;
 	watching: number;
 	created: number;
-	/** My open tickets whose SLA resolves within two hours. */
-	at_risk: number;
 }
 
 export const inboxCountsKey = (org: string) => ['tickets', 'inbox-counts', org] as const;

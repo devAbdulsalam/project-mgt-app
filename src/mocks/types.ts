@@ -44,6 +44,8 @@ export interface TeamMember {
 	/** Live, pending invitations: when the invite may be resent (10 min, then 30 min between sends). */
 	resendAvailableAt?: number;
 	inviteResendCount?: number;
+	/** Live: the projects this person was added to. */
+	projectIds?: string[];
 	lastActiveAt?: number;
 	joinedAt?: number;
 	invitedAt?: number;
@@ -253,6 +255,14 @@ export interface Ticket {
 	webLinks?: WebLink[];
 	/** True when the API sent the redacted client view: no assignee, no staff names. */
 	clientView?: boolean;
+	/** Live: the caller may comment but not change this ticket (or is a client). */
+	readOnly?: boolean;
+	/** Live: the caller may choose whether clients see this ticket (admins). */
+	canShare?: boolean;
+	/** Live: shared with the project's clients. */
+	clientVisible?: boolean;
+	/** Live: the assignee's name as the API gave it (for clients, only when it is an admin). */
+	assigneeName?: string;
 }
 
 // ---------------------------------------------------------------------------

@@ -162,18 +162,6 @@ export function ticketDtoToDomain(dto: TicketDto): Ticket {
 		createdAt: msRequired(dto.created_at),
 		updatedAt: msRequired(dto.updated_at),
 		resolvedAt: ms(dto.resolved_at),
-		dueAt: ms(dto.due_at),
-		sla: dto.sla?.resolve_due_at
-			? {
-					policy: dto.sla.policy ?? 'standard',
-					// The backend sends deadlines, not targets; the UI only needs the
-					// deadline to colour the row, so the target is left at zero rather
-					// than invented here.
-					responseTargetMin: 0,
-					resolveDueAt: ms(dto.sla.resolve_due_at) ?? 0,
-					resolveTargetLabel: dto.sla.breached ? 'Breached' : dto.sla.at_risk ? 'At risk' : 'On track',
-				}
-			: undefined,
 		epicId: dto.epic_id ?? undefined,
 		sprint: dto.sprint_id ?? undefined,
 		storyPoints: dto.story_points ?? undefined,
@@ -192,6 +180,10 @@ export function ticketDtoToDomain(dto: TicketDto): Ticket {
 		parentId: dto.parent_id ?? undefined,
 		webLinks: (dto.web_links ?? []).map(webLinkToDomain),
 		clientView: dto.meta?.client_view ?? false,
+		readOnly: Boolean(dto.meta?.client_view) || dto.meta?.can_edit === false,
+		canShare: dto.meta?.can_share,
+		clientVisible: dto.client_visible ?? false,
+		assigneeName: dto.assignee?.name ?? undefined,
 	};
 }
 
@@ -250,10 +242,8 @@ export function createTicketToPayload(input: {
 	channel?: Channel;
 	impact?: Impact;
 	clientId?: string;
-	site?: string;
 	assigneeId?: string;
 	labels?: string[];
-	dueAt?: number;
 	storyPoints?: number;
 	attachmentIds?: string[];
 	parentId?: string;
@@ -270,10 +260,8 @@ export function createTicketToPayload(input: {
 		channel: input.channel,
 		impact: input.impact ? IMPACT_VALUE[input.impact] : undefined,
 		client_id: input.clientId,
-		site: input.site,
 		assignee_id: input.assigneeId,
 		labels: input.labels,
-		due_at: input.dueAt ? new Date(input.dueAt).toISOString() : undefined,
 		story_points: input.storyPoints,
 		attachment_ids: input.attachmentIds?.length ? input.attachmentIds : undefined,
 		parent_id: input.parentId || undefined,

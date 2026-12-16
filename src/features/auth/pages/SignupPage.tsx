@@ -90,12 +90,12 @@ export function SignupPage() {
 			panel={
 				<>
 					<PanelHeadline title="Run your IT support desk like the big MSPs do.">
-						Helpdesk, field engineers, client contracts and SLAs in one place. Built for Nigerian IT firms: WhatsApp intake, NDPR-ready, naira billing, works on 3G.
+						Helpdesk tickets, projects and clients in one place. Built for Nigerian IT firms: WhatsApp intake, NDPR-ready, naira billing, works on 3G.
 					</PanelHeadline>
 					<div className="mt-7 grid max-w-[520px] grid-cols-3 gap-3">
 						<PanelTile value="14 days" label="Free trial, no card" />
 						<PanelTile value="₦0" label="Setup fee" />
-						<PanelTile value="99.9%" label="Uptime SLA" />
+						<PanelTile value="99.9%" label="Uptime" />
 					</div>
 					<blockquote className="mt-5 max-w-[520px] rounded-[14px] border border-white/10 bg-white/[.06] p-5">
 						<p className="text-sm leading-relaxed">“We moved 6 engineers and 40 client contracts over in a weekend. First-response time dropped from 3 hours to 25 minutes.”</p>

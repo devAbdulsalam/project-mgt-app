@@ -14,7 +14,6 @@ const tabs = [
 	['backlog', 'Backlog'],
 	['sprints', 'Sprints'],
 	['roadmap', 'Roadmap'],
-	['calendar', 'Calendar'],
 	['workload', 'Workload'],
 ] as const;
 

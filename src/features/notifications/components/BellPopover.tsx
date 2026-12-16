@@ -46,12 +46,12 @@ export function BellPopover() {
 								<div className="min-w-0 flex-1 text-[13px]">
 									{n.ticketKey || !live ? (
 										<Link to="/$org/tickets/$key" params={{ org: org.slug, key: n.ticketKey ?? 'KS-2043' }} search={{}} onClick={() => { markRead(n.id); setOpen(false); }} className="block hover:underline">
-											<NotificationSentence n={n} now={now} compact />
+											<NotificationSentence n={n} compact />
 										</Link>
 									) : (
 										// Not every notification points at a ticket (an invoice falling due, say).
 										<button type="button" onClick={() => markRead(n.id)} className="block text-left hover:underline">
-											<NotificationSentence n={n} now={now} compact />
+											<NotificationSentence n={n} compact />
 										</button>
 									)}
 									<div className="mt-0.5 text-xs text-t3">{relativeTime(n.at, now)}</div>

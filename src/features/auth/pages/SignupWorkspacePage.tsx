@@ -108,16 +108,16 @@ export function SignupWorkspacePage() {
 			alignTop
 			panel={
 				<>
-					<PanelHeadline title="Set up your workspace">Tell us about your company so we can pre-configure SLAs, ticket types and billing.</PanelHeadline>
+					<PanelHeadline title="Set up your workspace">Tell us about your company so we can pre-configure ticket types and settings.</PanelHeadline>
 					<div className="mt-7 grid max-w-[440px] grid-cols-2 gap-3">
-						<PanelTile value="4" label="Default SLA policies" />
+						<PanelTile value="4" label="Priority levels" />
 						<PanelTile value="9" label="Ticket types ready to go" />
 					</div>
 				</>
 			}
 		>
 			<Steps steps={SIGNUP_STEPS} current={3} className="mb-8" />
-			<AuthHeading title="Set up your workspace">Tell us about your company so we can pre-configure SLAs, ticket types and billing.</AuthHeading>
+			<AuthHeading title="Set up your workspace">Tell us about your company so we can pre-configure ticket types and settings.</AuthHeading>
 			<FormError message={error} />
 
 			<form onSubmit={onSubmit} noValidate className="space-y-3.5">

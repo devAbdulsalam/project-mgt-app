@@ -113,7 +113,7 @@ export function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; 
 				<fieldset>
 					<legend className="mb-1.5 text-xs font-semibold text-t2">Type</legend>
 					<div className="grid grid-cols-2 gap-2.5">
-						{([['software', 'Software', 'Boards, sprints, backlog, roadmap'], ['service', 'Service desk', 'Queue, SLAs, clients, dispatch']] as const).map(([v, l, d]) => (
+						{([['software', 'Software', 'Boards, sprints, backlog, roadmap'], ['service', 'Service desk', 'Ticket queue for your clients']] as const).map(([v, l, d]) => (
 							<label key={v} className={cn('cursor-pointer rounded-[10px] border p-3 text-[13px]', kind === v ? 'border-brand-600 bg-brand-100' : 'border-border-strong hover:bg-muted')}>
 								<input type="radio" value={v} className="sr-only" {...form.register('kind')} />
 								<b className="block">{l}</b>

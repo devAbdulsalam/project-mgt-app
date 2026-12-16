@@ -7,7 +7,7 @@ import { isLiveApi } from '@/shared/lib/live-api';
 import { toast } from '@/shared/lib/toast-store';
 import { relativeTime, useNow } from '@/shared/lib/time';
 import type { MemberRole, TeamMember } from '@/mocks/types';
-import { useClients } from '@/api/resources';
+import { useClients, useProjects } from '@/api/resources';
 import { ReminderSettingsCard } from '@/features/settings/live';
 import { CHECK_SPAM_HINT, resendState } from '../hooks/useTeam';
 import { accessRoleLabel, useMyAccess, useOpenCounts, useTeamActions, type AccessRole } from '../hooks/useTeam';
@@ -29,6 +29,10 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 	const [clientId, setClientId] = useState(member.clientId ?? '');
 	const [showReminders, setShowReminders] = useState(false);
 	const clientsQuery = useClients(live && accessRole === 'client' ? orgSlug : '');
+	const projectsQuery = useProjects(live ? orgSlug : '');
+	const manageable = access.can('member.update') && access.mayManage(member);
+	const onProjects = (projectsQuery.data ?? []).filter((p) => member.projectIds?.includes(p.id));
+	const offProjects = (projectsQuery.data ?? []).filter((p) => !member.projectIds?.includes(p.id));
 	const [teams, setTeams] = useState(member.teams);
 	const [editing, setEditing] = useState(false);
 	const [name, setName] = useState(member.name);
@@ -62,7 +66,7 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 			<div className="mt-4 flex flex-wrap gap-2">
 				{!live ? <Button size="md" onClick={() => setEditing((e) => !e)}><Pencil size={14} aria-hidden /> {editing ? 'Done' : 'Edit'}</Button> : null}
 				{member.phone && !live ? <Button size="md" onClick={() => toast(`Opening WhatsApp chat with ${member.name.split(' ')[0]}`)}><MessageSquare size={14} aria-hidden /> WhatsApp</Button> : null}
-				{access.can('member.update') && (!live || member.status !== 'Invited') ? <Button size="md" onClick={() => { void actions.resetPassword(member); }}><KeyRound size={14} aria-hidden /> Reset password</Button> : null}
+				{manageable && (!live || member.status !== 'Invited') ? <Button size="md" onClick={() => { void actions.resetPassword(member); }}><KeyRound size={14} aria-hidden /> Reset password</Button> : null}
 				<Menu align="end" width="w-48" trigger={({ toggle, buttonProps }) => <Button size="md" iconOnly onClick={toggle} aria-label="More" {...buttonProps}><MoreHorizontal size={14} /></Button>} items={[
 					{ key: 'copy', label: 'Copy email', onSelect: () => { navigator.clipboard?.writeText(member.email).catch(() => {}); toast('Email copied'); } },
 					...(member.status === 'Invited' ? [{ key: 'resend', label: resendState(member, now).label, disabled: !resendState(member, now).ready, onSelect: () => { void actions.resendInvite(member); } }] : []),
@@ -79,10 +83,28 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 
 			{live ? (
 				<dl className="mt-4 divide-y divide-border text-[13px]">
-					<div className="flex items-center gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Role</dt><dd className="flex-1"><Select value={accessRole} onChange={(e) => setAccessRole(e.target.value as AccessRole)} className="h-9" aria-label="Role" disabled={member.id === meId || !access.can('member.update')}>{access.grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}{access.grantable.some((r) => r.id === member.accessRole) ? null : <option value={member.accessRole}>{accessRoleLabel(member.accessRole)}</option>}</Select></dd></div>
+					<div className="flex items-center gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Role</dt><dd className="flex-1"><Select value={accessRole} onChange={(e) => setAccessRole(e.target.value as AccessRole)} className="h-9" aria-label="Role" disabled={member.id === meId || !manageable}>{access.grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}{access.grantable.some((r) => r.id === member.accessRole) ? null : <option value={member.accessRole}>{accessRoleLabel(member.accessRole)}</option>}</Select></dd></div>
 					{accessRole === 'client' ? (
-						<div className="flex items-center gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Company</dt><dd className="flex-1"><Select value={clientId} onChange={(e) => setClientId(e.target.value)} className="h-9" aria-label="Client company" disabled={!access.can('member.update')}><option value="">{clientsQuery.isPending ? (member.clientName ?? 'Loading…') : 'Choose a client'}</option>{(clientsQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></dd></div>
+						<div className="flex items-center gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Company</dt><dd className="flex-1"><Select value={clientId} onChange={(e) => setClientId(e.target.value)} className="h-9" aria-label="Client company" disabled={!manageable}><option value="">{clientsQuery.isPending ? (member.clientName ?? 'Loading…') : 'Choose a client'}</option>{(clientsQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></dd></div>
 					) : null}
+					{member.accessRole !== 'admin' && member.accessRole !== 'owner' ? (
+						<div className="flex items-start gap-3 py-3">
+							<dt className="w-24 shrink-0 pt-1 text-t2">Projects</dt>
+							<dd className="flex flex-1 flex-wrap items-center gap-1.5">
+								{onProjects.length === 0 ? <span className="text-xs text-t3">{projectsQuery.isPending ? 'Loading…' : 'Not on any project yet'}</span> : null}
+								{onProjects.map((p) => (
+									<LabelChip key={p.id} onRemove={access.can('project.update') ? () => { if (window.confirm(`Take ${member.name} off ${p.name}? They stop seeing its tickets unless one is theirs.`)) void actions.setProject(member, p, false); } : undefined}>
+										{p.name}
+									</LabelChip>
+								))}
+								{access.can('project.update') && offProjects.length ? (
+									<Menu width="w-56" trigger={({ toggle, buttonProps }) => <button type="button" onClick={toggle} className="flex h-5 items-center gap-0.5 rounded-[6px] px-1.5 text-[11px] text-brand-600 hover:bg-muted" {...buttonProps}><Plus size={11} /> Add to project</button>} items={offProjects.map((p) => ({ key: p.id, label: p.name, onSelect: () => { void actions.setProject(member, p, true); } }))} />
+								) : null}
+							</dd>
+						</div>
+					) : (
+						<div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Projects</dt><dd className="flex-1 text-t2">All projects</dd></div>
+					)}
 					<div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Email</dt><dd className="min-w-0 flex-1 break-words">{member.email}</dd></div>
 					{member.phone ? <div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Phone</dt><dd className="flex-1">{member.phone}</dd></div> : null}
 					<div className="flex items-start gap-3 py-3"><dt className="w-24 shrink-0 text-t2">Status</dt><dd className="flex-1">{member.status}</dd></div>
@@ -102,7 +124,7 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 			</dl>
 			)}
 
-			{live && access.can('member.update') && member.accessRole !== 'client' && member.status === 'Active' && member.id !== meId ? (
+			{live && manageable && member.accessRole !== 'client' && member.status === 'Active' && member.id !== meId ? (
 				<div className="mt-3">
 					<button type="button" className="text-xs text-brand-600 hover:underline" onClick={() => setShowReminders((v) => !v)} aria-expanded={showReminders}>
 						{showReminders ? 'Hide reminder settings' : 'Reminder settings…'}
@@ -112,7 +134,7 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 			) : null}
 
 			<div className="mt-4 flex items-center justify-between">
-				{member.id === meId ? <span className="text-xs text-t3">This is you</span> : !access.can('member.update') ? <span /> : member.status === 'Deactivated' ? <Button variant="ghost" className="text-success-fg" onClick={async () => { if (await setStatus(member.id, 'Active')) toast(`${member.name} reactivated`, { tone: 'success' }); }}>Reactivate</Button> : <Button variant="ghost" className="text-danger-fg" onClick={async () => { if (window.confirm(`Deactivate ${member.name}? They lose access immediately; open tickets stay assigned.`)) { if (await setStatus(member.id, 'Deactivated')) toast(`${member.name} deactivated`); } }}>Deactivate</Button>}
+				{member.id === meId ? <span className="text-xs text-t3">This is you</span> : !manageable ? <span className="text-xs text-t3">{live && (member.accessRole === 'admin' || member.accessRole === 'owner') ? 'Only the owner manages admins' : ''}</span> : member.status === 'Deactivated' ? <Button variant="ghost" className="text-success-fg" onClick={async () => { if (await setStatus(member.id, 'Active')) toast(`${member.name} reactivated`, { tone: 'success' }); }}>Reactivate</Button> : <Button variant="ghost" className="text-danger-fg" onClick={async () => { if (window.confirm(`Deactivate ${member.name}? They lose access immediately; open tickets stay assigned.`)) { if (await setStatus(member.id, 'Deactivated')) toast(`${member.name} deactivated`); } }}>Deactivate</Button>}
 				<Button variant="primary" onClick={() => { void save(); }} disabled={!dirty}>Save</Button>
 			</div>
 		</aside>

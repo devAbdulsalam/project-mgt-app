@@ -15,7 +15,7 @@ import { useTicketActions } from '@/features/tickets/hooks/useTicketActions';
 import { TicketDetail } from '@/features/tickets/components/TicketDetail';
 import { CreateTicketDialog } from '@/features/tickets/components/CreateTicketDialog';
 import { IssueRow } from '../components/IssueRow';
-import { addDays, fmtDay, sameDay, startOfDay, startOfWeek } from '../lib/dates';
+import { addDays, fmtDay, startOfDay, startOfWeek } from '../lib/dates';
 import { fmtHours, loadHours, memberDays, utilisationTone } from '../lib/workload';
 import { useProject } from '../hooks/useProject';
 import { useProjectSprint } from '../hooks/useProjectSprint';
@@ -31,9 +31,6 @@ interface Row {
 	hours: number;
 	capacity: number;
 	pct: number;
-	dueInPeriod: number;
-	overdue: number;
-	byDay: number[];
 }
 
 export function ProjectWorkloadPage() {
@@ -59,13 +56,12 @@ export function ProjectWorkloadPage() {
 	const periodStart = period === 'sprint' ? startOfDay(now) : startOfWeek(now, settings.general.startDay);
 	const periodDays = period === 'sprint' ? Math.max(1, sprint?.daysLeft ?? 7) : Math.round(weeks * 7);
 	const periodEnd = addDays(periodStart, periodDays);
-	const days = useMemo(() => Array.from({ length: Math.min(periodDays, 14) }, (_, i) => addDays(periodStart, i)), [periodStart, periodDays]);
 
 	const open = useMemo(
 		() => allTickets.filter((t) => t.projectKey === projectKey && t.type !== 'epic' && statusCategory[t.status] !== 'done' && (!search.type || t.type === search.type)),
 		[allTickets, projectKey, search.type],
 	);
-	const sortIssues = (list: Ticket[]) => [...list].sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity) || priorityRank[a.priority] - priorityRank[b.priority]);
+	const sortIssues = (list: Ticket[]) => [...list].sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority] || b.updatedAt - a.updatedAt);
 
 	const rows = useMemo<Row[]>(() => {
 		const members = project.memberIds.map((id) => memberById(id)).filter((m): m is TeamMember => !!m && m.status === 'Active');
@@ -73,19 +69,15 @@ export function ProjectWorkloadPage() {
 			const issues = sortIssues(open.filter((t) => t.assigneeId === member.id));
 			const hours = issues.reduce((s, t) => s + loadHours(t), 0);
 			const capacity = memberDays(member, settings.general.workingDays, weeks) * settings.general.focusHoursPerDay;
-			const byDay = days.map((d) => issues.filter((t) => t.dueAt && sameDay(t.dueAt, d)).reduce((s, t) => s + loadHours(t), 0));
 			return {
 				member,
 				issues,
 				hours,
 				capacity,
 				pct: capacity ? Math.round((hours / capacity) * 100) : 0,
-				dueInPeriod: issues.filter((t) => t.dueAt && t.dueAt >= periodStart && t.dueAt < periodEnd).length,
-				overdue: issues.filter((t) => t.dueAt && t.dueAt < now).length,
-				byDay,
 			};
 		}).sort((a, b) => b.pct - a.pct);
-	}, [open, project.memberIds, settings.general, weeks, days, periodStart, periodEnd, now]);
+	}, [open, project.memberIds, settings.general, weeks]);
 
 	const unassigned = useMemo(() => sortIssues(open.filter((t) => !t.assigneeId || !project.memberIds.includes(t.assigneeId))), [open, project.memberIds]);
 	const totals = useMemo(() => {
@@ -98,7 +90,7 @@ export function ProjectWorkloadPage() {
 		const out: { from: Row; to: Row; issue: Ticket }[] = [];
 		const load = new Map(rows.map((r) => [r.member.id, r.hours]));
 		for (const from of rows.filter((r) => r.pct > 100)) {
-			const candidates = [...from.issues].sort((a, b) => priorityRank[b.priority] - priorityRank[a.priority] || (b.dueAt ?? Infinity) - (a.dueAt ?? Infinity));
+			const candidates = [...from.issues].sort((a, b) => priorityRank[b.priority] - priorityRank[a.priority] || a.updatedAt - b.updatedAt);
 			for (const issue of candidates.slice(0, 2)) {
 				const to = rows.filter((r) => r.member.id !== from.member.id && r.capacity > 0).sort((a, b) => load.get(a.member.id)! / a.capacity - load.get(b.member.id)! / b.capacity)[0];
 				if (!to || (load.get(to.member.id)! + loadHours(issue)) / to.capacity > 0.9) continue;
@@ -196,31 +188,14 @@ export function ProjectWorkloadPage() {
 										<span className={cn('tabular w-[112px] shrink-0 text-right text-xs', tone.text)}><b>{fmtHours(r.hours)}</b> / {fmtHours(r.capacity)} · {r.pct}%</span>
 									</div>
 									<div className="flex shrink-0 items-center gap-2">
-										{r.overdue ? <Pill tone="critical">{r.overdue} overdue</Pill> : null}
 										<Pill tone={r.pct > 100 ? 'critical' : r.pct >= 80 ? 'medium' : 'done'}>{r.issues.length} {r.issues.length === 1 ? 'issue' : 'issues'}</Pill>
 									</div>
 								</button>
 								{openRow ? (
 									<div className="border-t border-border px-4 pt-3 pb-2">
-										{days.length <= 14 ? (
-											<div className="mb-3 flex items-end gap-1" aria-label="Hours due per day">
-												{r.byDay.map((h, i) => {
-													const d = days[i]!;
-													const isToday = sameDay(d, now);
-													return (
-														<div key={d} className="flex flex-1 flex-col items-center gap-1" title={`${fmtDay(d)} · ${fmtHours(h)} due`}>
-															<div className="flex h-8 w-full items-end rounded-sm bg-muted/60">
-																<div className={cn('w-full rounded-sm', h > settings.general.focusHoursPerDay ? 'bg-danger' : 'bg-brand-600')} style={{ height: `${Math.min(100, (h / (settings.general.focusHoursPerDay * 1.5)) * 100)}%` }} />
-															</div>
-															<span className={cn('text-[10px]', isToday ? 'font-semibold text-brand-900' : 'text-t3')}>{fmtDay(d, { weekday: 'narrow' })}{days.length > 7 ? new Date(d).getDate() : ''}</span>
-														</div>
-													);
-												})}
-											</div>
-										) : null}
 										{r.issues.length === 0 ? <p className="py-2 text-[13px] text-t3">Nothing assigned. Drag an issue here.</p> : null}
 										{r.issues.map((t) => (
-											<IssueRow key={t.key} t={t} now={now} onOpen={() => setSearch({ panel: t.key })} draggable dragging={dragKey === t.key} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setDragKey(t.key); }} onDragEnd={() => { setDragKey(undefined); setOverId(undefined); }} trailing={<><span className="tabular w-9 text-right text-xs text-t2">{fmtHours(loadHours(t))}</span>{reassignMenu(t)}</>} />
+											<IssueRow key={t.key} t={t} onOpen={() => setSearch({ panel: t.key })} draggable dragging={dragKey === t.key} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setDragKey(t.key); }} onDragEnd={() => { setDragKey(undefined); setOverId(undefined); }} trailing={<><span className="tabular w-9 text-right text-xs text-t2">{fmtHours(loadHours(t))}</span>{reassignMenu(t)}</>} />
 										))}
 									</div>
 								) : null}
@@ -233,7 +208,7 @@ export function ProjectWorkloadPage() {
 							<CardHeader title={`Unassigned · ${unassigned.length}`} sub={unassigned.length ? `${fmtHours(totals.unassignedHours)} of work with no owner. Drag onto a member or use the menu.` : 'Everything has an owner. Drop an issue here to unassign it.'} />
 							<div className="mt-2">
 								{unassigned.map((t) => (
-									<IssueRow key={t.key} t={t} now={now} onOpen={() => setSearch({ panel: t.key })} draggable dragging={dragKey === t.key} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setDragKey(t.key); }} onDragEnd={() => { setDragKey(undefined); setOverId(undefined); }} trailing={<><span className="tabular w-9 text-right text-xs text-t2">{fmtHours(loadHours(t))}</span>{reassignMenu(t)}</>} />
+									<IssueRow key={t.key} t={t} onOpen={() => setSearch({ panel: t.key })} draggable dragging={dragKey === t.key} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; setDragKey(t.key); }} onDragEnd={() => { setDragKey(undefined); setOverId(undefined); }} trailing={<><span className="tabular w-9 text-right text-xs text-t2">{fmtHours(loadHours(t))}</span>{reassignMenu(t)}</>} />
 								))}
 							</div>
 						</div>
@@ -258,7 +233,7 @@ export function ProjectWorkloadPage() {
 					<Card className="p-5">
 						<CardHeader title="At a glance" />
 						<ul className="mt-3 space-y-2 text-[13px]">
-							{rows.filter((r) => r.pct > 100).map((r) => <li key={r.member.id} className="flex items-start gap-2 text-danger-fg"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {r.member.name.split(' ')[0]} is at {r.pct}% with {r.issues.length} issues{r.overdue ? `, ${r.overdue} overdue` : ''}.</li>)}
+							{rows.filter((r) => r.pct > 100).map((r) => <li key={r.member.id} className="flex items-start gap-2 text-danger-fg"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {r.member.name.split(' ')[0]} is at {r.pct}% with {r.issues.length} issues.</li>)}
 							{rows.filter((r) => r.pct < 50).slice(0, 4).map((r) => <li key={r.member.id} className="flex items-start gap-2 text-t2"><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-success" /> {r.member.name.split(' ')[0]} has {fmtHours(r.capacity - r.hours)} free.</li>)}
 							{rows.filter((r) => r.pct < 50).length > 4 ? <li className="text-t3">+{rows.filter((r) => r.pct < 50).length - 4} more with room.</li> : null}
 							{rows.every((r) => r.pct >= 50 && r.pct <= 100) ? <li className="text-t2">Load is evenly spread across the team.</li> : null}

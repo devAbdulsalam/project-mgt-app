@@ -1,5 +1,6 @@
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { useClients } from '@/api/resources';
+import { useState } from 'react';
+import { useClients, useProjects } from '@/api/resources';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Plus, X } from 'lucide-react';
@@ -34,6 +35,11 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
 	const rowsNow = useWatch({ control: form.control, name: 'invites' });
 	const wantsClient = live && rowsNow.some((r) => r.role === 'Client');
 	const clientsQuery = useClients(wantsClient ? orgSlug : '');
+	const projectsQuery = useProjects(live ? orgSlug : '');
+	const [projectIds, setProjectIds] = useState<string[]>([]);
+	const chosenProjects = (projectsQuery.data ?? []).filter((p) => projectIds.includes(p.id));
+	/** A client's company can come from the project, when the project belongs to a client. */
+	const projectClient = chosenProjects.find((p) => p.client_id)?.client_id ?? undefined;
 
 	const submit = form.handleSubmit(async (v) => {
 		const rows = v.invites.filter((i) => i.email);
@@ -41,13 +47,13 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
 		const dup = rows.find((r) => members.some((m) => m.email.toLowerCase() === r.email.toLowerCase()));
 		if (dup) return form.setError(`invites.${v.invites.indexOf(dup)}.email`, { message: 'Already on the team' });
 		if (live) {
-			const missing = rows.find((r) => r.role === 'Client' && !r.clientId);
-			if (missing) return form.setError(`invites.${v.invites.indexOf(missing)}.email`, { message: 'Choose the client company this person belongs to' });
-			const refused = await actions.inviteLive(rows.map((r) => ({ email: r.email, name: r.name, role: liveRole(r.role.toLowerCase()), clientId: r.clientId || undefined })));
+			const missing = rows.find((r) => r.role === 'Client' && !r.clientId && !projectClient);
+			if (missing) return form.setError(`invites.${v.invites.indexOf(missing)}.email`, { message: 'Choose the client company, or a project that belongs to a client' });
+			const refused = await actions.inviteLive(rows.map((r) => ({ email: r.email, name: r.name, role: liveRole(r.role.toLowerCase()), clientId: r.clientId || undefined, projectIds })));
 			refused.forEach((f) => form.setError(`invites.${v.invites.findIndex((i) => i.email === f.email)}.email`, { message: f.message }));
 			const sent = rows.length - refused.length;
 			if (sent) toast(`${sent} invite${sent === 1 ? '' : 's'} sent`, { tone: 'success', description: 'Invitees get an email with a link to join.' });
-			if (refused.length === 0) { form.reset(); onClose(); }
+			if (refused.length === 0) { form.reset(); setProjectIds([]); onClose(); }
 			return;
 		}
 		rows.forEach((r) => invite({ email: r.email, name: r.name ?? '', role: r.role as MemberRole, base: r.base, team: teamsByRole[r.role] ?? 'Operations' }));
@@ -57,7 +63,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
 	});
 
 	return (
-		<Dialog open={open} onClose={onClose} title="Invite people" width="max-w-[820px]" footer={<div className="flex items-center justify-between"><span className="text-xs text-t2">{live ? 'Clients raise and follow their own tickets, and never see who works them · roles can be changed later' : 'Everyone is free during the trial · roles can be changed later'}</span><div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={submit}>Send invites</Button></div></div>}>
+		<Dialog open={open} onClose={onClose} title="Invite people" width="max-w-[820px]" footer={<div className="flex items-center justify-between"><span className="text-xs text-t2">{live ? 'Members see every ticket on their projects · clients see only what you share, and only admins by name' : 'Everyone is free during the trial · roles can be changed later'}</span><div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={submit}>Send invites</Button></div></div>}>
 			<form onSubmit={submit} className="space-y-3 px-5 py-5 sm:px-7">
 				<div className={cn('hidden gap-2.5 text-xs font-semibold text-t2 sm:grid', live ? 'grid-cols-[1fr_1fr_160px_36px]' : 'grid-cols-[1fr_1fr_160px_160px_36px]')}><span>Email</span><span>Name (optional)</span><span>Role</span>{live ? null : <span>Base</span>}<span /></div>
 				{fields.map((f, i) => {
@@ -73,7 +79,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
 								<div className="col-span-2 flex items-center gap-2 sm:col-span-4">
 									<span className="shrink-0 text-xs text-t2">Client company</span>
 									<Select className="h-9 flex-1" aria-label={`Invite ${i + 1} client company`} {...form.register(`invites.${i}.clientId`)}>
-										<option value="">{clientsQuery.isPending ? 'Loading clients…' : 'Choose a client'}</option>
+										<option value="">{clientsQuery.isPending ? 'Loading clients…' : projectClient ? 'Same as the project’s client' : 'Choose a client'}</option>
 										{(clientsQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
 									</Select>
 								</div>
@@ -81,6 +87,34 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
 						</div>
 					);
 				})}
+				{live ? (
+					<fieldset className="rounded-[10px] border border-border p-3">
+						<legend className="px-1 text-xs font-semibold text-t2">Add to projects</legend>
+						{projectsQuery.isPending ? (
+							<p className="text-xs text-t3">Loading projects…</p>
+						) : (projectsQuery.data ?? []).length === 0 ? (
+							<p className="text-xs text-t3">No projects yet. You can add people to projects later from their profile.</p>
+						) : (
+							<div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+								{(projectsQuery.data ?? []).map((p) => {
+									const on = projectIds.includes(p.id);
+									return (
+										<button
+											key={p.id}
+											type="button"
+											aria-pressed={on}
+											onClick={() => setProjectIds((ids) => (on ? ids.filter((x) => x !== p.id) : [...ids, p.id]))}
+											className={cn('rounded-full border px-2.5 py-1 text-xs', on ? 'border-brand-600 bg-brand-100 text-brand-900' : 'border-border-strong text-t2 hover:bg-muted')}
+										>
+											{p.name}
+										</button>
+									);
+								})}
+							</div>
+						)}
+						<p className="mt-2 text-[11px] text-t3">Everyone invited here joins the selected projects. Members see all tickets on them; clients see the tickets you share.</p>
+					</fieldset>
+				) : null}
 				<button type="button" onClick={() => append({ email: '', name: '', role: 'Support agent', base: inviteBases[0]! })} className="flex items-center gap-1.5 text-xs text-brand-600 hover:underline"><Plus size={13} /> Add another</button>
 			</form>
 		</Dialog>

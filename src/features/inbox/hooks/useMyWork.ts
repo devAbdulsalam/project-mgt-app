@@ -7,7 +7,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
-import { slaRunning, useDb } from '@/mocks/db';
+import { useDb } from '@/mocks/db';
 import { statusCategory } from '@/mocks/seed';
 import type { Ticket } from '@/mocks/types';
 import { isLiveApi } from '@/shared/lib/live-api';
@@ -31,11 +31,12 @@ function bucket(t: Ticket, tab: InboxTab, meId: string) {
 	}
 }
 
+const PRIORITY_RANK = { P1: 0, P2: 1, P3: 2, P4: 3 } as const;
+
+/** Most urgent first, then most recently touched. */
 function sortForTab(list: Ticket[]) {
 	return [...list].sort((a, b) => {
-		const da = slaRunning(a) ? a.sla!.resolveDueAt : (a.dueAt ?? Number.POSITIVE_INFINITY);
-		const db = slaRunning(b) ? b.sla!.resolveDueAt : (b.dueAt ?? Number.POSITIVE_INFINITY);
-		return da - db || b.updatedAt - a.updatedAt;
+		return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || b.updatedAt - a.updatedAt;
 	});
 }
 
@@ -50,8 +51,6 @@ const TAB_QUERY: Record<InboxTab, Record<string, string>> = {
 export interface MyWork {
 	list: Ticket[];
 	counts: Record<InboxTab, number>;
-	/** Mine, open, and due within two hours. */
-	atRisk: number | undefined;
 	loading: boolean;
 }
 
@@ -66,7 +65,7 @@ export function useMyWork(orgSlug: string, meId: string, search: Pick<InboxSearc
 			const page = await api.get<TicketPage>(`/orgs/${orgSlug}/tickets`, {
 				query: {
 					...TAB_QUERY[search.tab],
-					sort: 'sla',
+					sort: 'priority',
 					limit: 100,
 					...(search.priority ? { priority: [priorityToWire(search.priority)] } : {}),
 				},
@@ -88,13 +87,12 @@ export function useMyWork(orgSlug: string, meId: string, search: Pick<InboxSearc
 		[tickets, search.tab, search.priority, meId],
 	);
 
-	if (!live) return { list: mockList, counts: mockCounts, atRisk: undefined, loading: false };
+	if (!live) return { list: mockList, counts: mockCounts, loading: false };
 
 	const c = counts.data;
 	return {
 		list: listQuery.data ?? [],
 		counts: { assigned: c?.assigned ?? 0, mentioned: c?.mentioned ?? 0, watching: c?.watching ?? 0, created: c?.created ?? 0 },
-		atRisk: c?.at_risk ?? 0,
 		loading: listQuery.isPending,
 	};
 }

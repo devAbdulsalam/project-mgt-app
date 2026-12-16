@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, ChevronDown, Download, Mail, Plus, Sparkles, Star } from 'lucide-react';
+import { ChevronDown, Download, Mail, Plus, Sparkles } from 'lucide-react';
 import { AppShell, MobileHeader } from '@/shared/layouts/AppShell';
 import { Avatar, Button, Card, CardHeader, Dialog, Field, Input, Menu, ProgressBar, Select, StatTile } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
@@ -26,7 +26,8 @@ export function ReportsPage() {
 	const now = useNow(60_000);
 	const mockClients = useDb((s) => s.clientAccounts);
 	const liveClients = useClients(live ? org.slug : '');
-	const clients: { id: string; name: string; mrr?: number }[] = live ? (liveClients.data ?? []) : mockClients;
+	const clients: { id: string; name: string }[] = live ? (liveClients.data ?? []) : mockClients;
+	const mockTickets = useDb((s) => s.tickets);
 	const rangeLabel = live ? liveRangeLabel(now) : mockRangeLabel;
 	const [scheduling, setScheduling] = useState(false);
 	const setSearch = (patch: Partial<ReportsSearch>) => navigate({ to: '/$org/reports', params: { org: org.slug }, search: { ...search, ...patch }, replace: true });
@@ -40,7 +41,8 @@ export function ReportsPage() {
 	const summary = usePeriodSummary(isPeriod ? org.slug : '', period, date, search.project, org.timezone);
 	const memberName = summary.data?.team.find((m) => m.user_id === search.member)?.name;
 	const reportName = isPeriod ? 'Period' : report === 'service' ? 'Service desk' : 'Projects';
-	const clientScale = search.client ? Math.max(0.08, (clients.find((c) => c.id === search.client)?.mrr ?? 0) / 8_800_000) : 1;
+	// Mock only: one client's share of the demo figures, by its share of the tickets.
+	const clientScale = search.client ? Math.max(0.08, mockTickets.filter((t) => t.clientId === search.client).length / Math.max(1, mockTickets.length)) : 1;
 	const isService = report === 'service';
 	const { report: service, loading: serviceLoading } = useServiceReport(org.slug, org.timezone, search.range, live ? search.client : undefined, clientScale, isService);
 	const { report: projects, loading: projectsLoading } = useProjectsReport(org.slug, org.timezone, search.range, report === 'projects');
@@ -53,7 +55,7 @@ export function ReportsPage() {
 			return;
 		}
 		const rows = isService
-			? [['Service desk report', rangeLabel[search.range]], [], ['KPI', 'Value', 'Note'], ...service.kpis.map((k) => [k.label, k.value, k.sub]), [], ['Day', 'P1 median h', 'P2 median h', 'P3 median h'], ...service.resolution.map((r) => [r.day, r.p1 ?? '', r.p2 ?? '', r.p3 ?? '']), [], ['Category', 'Tickets', 'Avg resolution'], ...service.categories.map((c) => [c.name, c.count, c.avg]), [], ['Client', 'CSAT', 'Responses'], ...service.csat.map((c) => [c.client, c.score, c.count]), [], ['Engineer', 'Billable %', 'Travel %', 'Idle %'], ...service.utilisation.map((u) => [u.name, u.billable, u.travel, u.idle])]
+			? [['Service desk report', rangeLabel[search.range]], [], ['KPI', 'Value', 'Note'], ...service.kpis.map((k) => [k.label, k.value, k.sub]), [], ['Day', 'P1 median h', 'P2 median h', 'P3 median h'], ...service.resolution.map((r) => [r.day, r.p1 ?? '', r.p2 ?? '', r.p3 ?? '']), [], ['Category', 'Tickets', 'Avg resolution'], ...service.categories.map((c) => [c.name, c.count, c.avg]), [], ['Engineer', 'Billable %', 'Travel %', 'Idle %'], ...service.utilisation.map((u) => [u.name, u.billable, u.travel, u.idle])]
 			: [['Projects report', rangeLabel[search.range]], [], ['KPI', 'Value', 'Note'], ...projects.kpis.map((k) => [k.label, k.value, k.sub]), [], ['Sprint', 'Committed', 'Completed'], ...projects.velocity.map((v) => [v.sprint, v.committed, v.completed]), [], ['Epic', 'Done', 'Total', 'Due'], ...projects.epics.map((e) => [e.name, e.done, e.total, e.due])];
 		downloadCsv(`${search.report}-report-${search.range}.csv`, rows);
 		toast('Report exported to CSV', { tone: 'success', description: 'PNG export renders the charts server-side and is not available in the demo.' });
@@ -62,7 +64,7 @@ export function ReportsPage() {
 	const clientName = clients.find((c) => c.id === search.client)?.name;
 
 	return (
-		<AppShell meta={{ title: `Reports · ${isPeriod ? periodLabel(date, period) : reportName}`, subtitle: isPeriod ? 'Monthly, quarterly and yearly figures by project and by person' : isService ? 'SLA, response times, CSAT and engineer utilisation' : 'Velocity, cycle time and epic delivery' }} mobileHeader={<MobileHeader><h1 className="text-xl font-semibold" data-tour="m-reports">Reports</h1><p className="text-xs text-on-dark-muted">{reportName} · {isPeriod ? periodLabel(date, period) : rangeShort[search.range]}</p></MobileHeader>}>
+		<AppShell meta={{ title: `Reports · ${isPeriod ? periodLabel(date, period) : reportName}`, subtitle: isPeriod ? 'Monthly, quarterly and yearly figures by project and by person' : isService ? 'Response and resolution times, busy hours and engineer utilisation' : 'Velocity, cycle time and epic delivery' }} mobileHeader={<MobileHeader><h1 className="text-xl font-semibold" data-tour="m-reports">Reports</h1><p className="text-xs text-on-dark-muted">{reportName} · {isPeriod ? periodLabel(date, period) : rangeShort[search.range]}</p></MobileHeader>}>
 			<div className="flex flex-wrap items-center gap-2" data-tour="reports-controls">
 				<Menu width="w-56" trigger={({ toggle, buttonProps }) => <Button variant="soft" size="sm" className="h-8" onClick={toggle} {...buttonProps}>{isPeriod ? 'Monthly · quarterly · yearly' : reportName} <ChevronDown size={12} aria-hidden /></Button>} items={[...(live ? [{ key: 'period', label: 'Monthly · quarterly · yearly', selected: isPeriod, onSelect: () => setSearch({ report: 'period' }) }] : []), ...(!live || isAdmin ? [{ key: 'service', label: 'Service desk', selected: isService, onSelect: () => setSearch({ report: 'service' }) }, { key: 'projects', label: 'Projects', selected: report === 'projects', onSelect: () => setSearch({ report: 'projects' }) }] : [])]} />
 				{isPeriod ? <PeriodControls orgSlug={org.slug} period={period} date={date} project={search.project} onChange={(patch) => setSearch({ ...('period' in patch ? { period: patch.period } : {}), ...('date' in patch ? { date: patch.date } : {}), ...('project' in patch ? { project: patch.project } : {}), member: undefined })} /> : null}
@@ -90,11 +92,11 @@ export function ReportsPage() {
 				) : null
 			) : isService ? (
 				<>
-					<div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{service.kpis.map((k) => <StatTile key={k.label} label={k.label} value={k.value} sub={search.compare ? k.sub : k.sub.replace(/ vs prev/, '')} subTone={k.tone} />)}</div>
+					<div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">{service.kpis.map((k) => <StatTile key={k.label} label={k.label} value={k.value} sub={search.compare ? k.sub : k.sub.replace(/ vs prev/, '')} subTone={k.tone} />)}</div>
 					<div className="mt-4 grid gap-4 xl:grid-cols-[1.45fr_1fr] [&>*]:min-w-0">
 						<Card className="p-5" data-tour="reports-chart">
-							<CardHeader title="Resolution time vs SLA · daily" sub="Median hours to resolve, by priority" action={<span className="flex gap-3 text-xs">{[['P1', '#b91c1c'], ['P2', '#c2410c'], ['P3', '#2f5f70']].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: c }} />{l}</span>)}</span>} />
-							<div className="mt-3 h-[260px]" role="img" aria-label="Line chart of median resolution hours per day for P1, P2 and P3 with SLA target lines">
+							<CardHeader title="Resolution time · daily" sub="Median hours to resolve, by priority" action={<span className="flex gap-3 text-xs">{[['P1', '#b91c1c'], ['P2', '#c2410c'], ['P3', '#2f5f70']].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: c }} />{l}</span>)}</span>} />
+							<div className="mt-3 h-[260px]" role="img" aria-label="Line chart of median resolution hours per day for P1, P2 and P3">
 								<ResponsiveContainer width="100%" height="100%">
 									<LineChart data={service.resolution} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
 										<CartesianGrid vertical={false} stroke="#e5e8ec" />
@@ -102,12 +104,11 @@ export function ReportsPage() {
 										<YAxis tick={{ fontSize: 11, fill: '#8a97a0' }} tickLine={false} axisLine={false} ticks={live ? undefined : [0, 2, 6, 12, 24]} domain={[0, live ? 'auto' : 24]} tickFormatter={(v: number) => `${v}h`} />
 										<Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: '1px solid #e5e8ec' }} formatter={(v) => [`${v}h`]} />
 										{service.resolution.filter((r) => r.monthEnd).slice(0, 1).map((r) => <ReferenceArea key={r.day} x1={r.day} x2={service.resolution[Math.min(service.resolution.length - 1, service.resolution.indexOf(r) + 2)]!.day} fill="#fdf3d0" fillOpacity={0.6} label={{ value: 'Month-end', position: 'insideTop', fontSize: 10, fill: '#8a6a10' }} />)}
-										<ReferenceLine y={4} stroke="#b91c1c" strokeDasharray="4 4" strokeOpacity={0.5} /><ReferenceLine y={8} stroke="#c2410c" strokeDasharray="4 4" strokeOpacity={0.5} /><ReferenceLine y={12} stroke="#2f5f70" strokeDasharray="4 4" strokeOpacity={0.5} />
 										<Line connectNulls type="monotone" dataKey="p1" stroke="#b91c1c" strokeWidth={2} dot={false} isAnimationActive={false} name="P1" /><Line connectNulls type="monotone" dataKey="p2" stroke="#c2410c" strokeWidth={2} dot={false} isAnimationActive={false} name="P2" /><Line connectNulls type="monotone" dataKey="p3" stroke="#2f5f70" strokeWidth={2} dot={false} isAnimationActive={false} name="P3" />
 									</LineChart>
 								</ResponsiveContainer>
 							</div>
-							<p className="mt-2 text-xs text-t2">{live ? 'Dashed lines = SLA targets (P1 4h · P2 8h · P3 12h). Gaps are periods where nothing of that priority was resolved.' : 'Dashed lines = SLA targets (P1 4h · P2 8h · P3 2d). P3 breached target on 30 Aug – 1 Sep during month-end payroll surge.'}</p>
+							<p className="mt-2 text-xs text-t2">{live ? 'Gaps are periods where nothing of that priority was resolved.' : 'Resolution slowed on 30 Aug – 1 Sep during the month-end payroll surge.'}</p>
 						</Card>
 						<Card className="p-5">
 							<CardHeader title="Busy hours · tickets created" sub={`WAT · ${rangeShort[search.range]} · darker = more`} />
@@ -115,10 +116,9 @@ export function ReportsPage() {
 							<p className="mt-3 flex items-start gap-1.5 text-xs text-t2"><Sparkles size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden /> {service.insight}</p>
 						</Card>
 					</div>
-					<div className="mt-4 grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
+					<div className="mt-4 grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
 						<Card className="p-5"><CardHeader title="Engineer utilisation" sub={`Billable · travel · idle, ${rangeShort[search.range]}`} /><ul className="mt-3 space-y-3">{service.utilisation.map((u) => { const m = memberById(u.id); return <li key={u.id} className="text-[13px]"><div className="flex items-center gap-2"><Avatar name={u.name} tint={m?.tint ?? 'teal'} size="sm" />{u.name}<b className={cn('tabular ms-auto', u.billable < 50 && 'text-high-fg')}>{u.billable + u.travel}%</b></div><div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-muted"><span style={{ width: `${u.billable}%`, background: '#2f5f70' }} /><span style={{ width: `${u.travel}%`, background: '#9fc7d8' }} /></div></li>; })}</ul><div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-t2"><span className="flex items-center gap-1"><span className="size-2.5 rounded-[3px] bg-brand-700" />Billable</span><span className="flex items-center gap-1"><span className="size-2.5 rounded-[3px] bg-[#9fc7d8]" />Travel</span><span className="flex items-center gap-1"><span className="size-2.5 rounded-[3px] bg-muted" />Idle</span><span className="ms-auto">{service.utilisation.find((u) => u.note)?.note}</span></div></Card>
 						<Card className="p-5"><CardHeader title="Top categories" sub="By ticket count · avg resolution" /><ul className="mt-2 divide-y divide-border text-[13px]">{service.categories.map((c) => <li key={c.name} className="flex items-center gap-3 py-2.5"><span className="min-w-0 flex-1 truncate">{c.name}</span><b className="tabular">{c.count}</b><span className="tabular w-14 text-right text-xs text-t2">{c.avg}</span></li>)}</ul></Card>
-						<Card className="p-5"><CardHeader title="CSAT · by client" sub="1–5 rating after resolution, via WhatsApp / email" /><ul className="mt-2 divide-y divide-border text-[13px]">{service.csat.length === 0 ? <li className="py-3 text-t3">{live ? 'No satisfaction ratings are collected yet.' : 'No ratings.'}</li> : null}{service.csat.map((c) => <li key={c.client} className="flex items-center gap-2 py-2.5"><span className="min-w-0 flex-1 truncate">{c.client}</span><span className="flex text-warning" aria-label={`${c.score} out of 5`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} size={12} fill={i <= Math.round(c.score) ? 'currentColor' : 'none'} />)}</span><b className={cn('tabular', c.score < 4 && 'text-high-fg')}>{c.score}</b><span className="text-xs text-t2">({c.count})</span></li>)}</ul>{service.csat.some((c) => c.score < 4) ? <div className="mt-3 flex items-start gap-2 rounded-sm bg-orange-bg px-3 py-2 text-xs text-orange-fg"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Kano Textiles: 3 low ratings cite "slow callbacks" — renewal 30 Sep</div> : null}</Card>
 					</div>
 				</>
 			) : (

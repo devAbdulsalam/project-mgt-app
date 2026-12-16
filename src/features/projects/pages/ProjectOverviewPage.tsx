@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from 'recharts';
-import { AlertTriangle, Clock, Plus, Share2, Star, Target, Ticket as TicketIcon, Users, ArrowDownRight, ArrowUpRight } from 'lucide-react';
-import { Avatar, Button, Card, CardHeader, Pill, ProgressBar, StatusPill, TypeDot } from '@/shared/ui';
+import { Clock, Plus, Share2, Star, Target, Ticket as TicketIcon, Users, ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { Avatar, Button, Card, CardHeader, Pill, ProgressBar, TypeDot } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore } from '@/shared/lib/auth-store';
-import { dueLabel, relativeTime, useNow } from '@/shared/lib/time';
+import { relativeTime, useNow } from '@/shared/lib/time';
 import { memberById, memberByName } from '@/mocks/db';
 import type { Project } from '@/mocks/types';
 import { useProject } from '../hooks/useProject';
@@ -45,9 +45,6 @@ function Overview({ project, orgSlug, projectKey }: { project: Project; orgSlug:
 	const [creating, setCreating] = useState(false);
 	const [panel, setPanel] = useState<string>();
 
-	// Overdue work is still due: it stays in the list, ahead of what is coming.
-	const dueThisWeek = vm.dueSoon;
-	const overdueInList = dueThisWeek.filter((t) => t.dueAt < now).length;
 	const members = vm.memberIds.map(memberById).filter(Boolean).slice(0, 3);
 	const dist = vm.distribution;
 	const distTotal = dist.reduce((s, d) => s + d.count, 0) || 1;
@@ -73,11 +70,10 @@ function Overview({ project, orgSlug, projectKey }: { project: Project; orgSlug:
 				</div>
 			</div>
 
-			<section className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4" aria-label="Project metrics">
+			<section className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-3" aria-label="Project metrics">
 				<Kpi label="Open issues" value={String(openCount)} icon={<TicketIcon size={15} />} tint="bg-brand-100 text-brand-900" trend={vm.openDelta} good={vm.openDelta.startsWith('-')} />
 				{sprint ? <Kpi label="Sprint progress" value={`${Math.round(((sprint.points - sprint.remaining) / sprint.points) * 100)}%`} icon={<Target size={15} />} tint="bg-success-bg text-success-fg" bar={((sprint.points - sprint.remaining) / sprint.points) * 100} /> : <Kpi label="Resolved this week" value={String(vm.resolved7d)} icon={<Target size={15} />} tint="bg-success-bg text-success-fg" trend="on track" good />}
 				<Kpi label="Cycle time" value={`${vm.cycleDays}d`} icon={<Clock size={15} />} tint="bg-info-bg text-info-fg" trend={vm.cycleDelta} good={vm.cycleDelta.startsWith('-')} />
-				<Kpi label="Overdue" value={String(vm.overdueCount)} icon={<AlertTriangle size={15} />} tint="bg-danger-bg text-danger-fg" trend={vm.overdueDelta} good={false} />
 			</section>
 
 			<section className="mt-4 grid gap-4 xl:grid-cols-[1.35fr_1fr_1fr]">
@@ -97,27 +93,6 @@ function Overview({ project, orgSlug, projectKey }: { project: Project; orgSlug:
 									<span className="w-[68px] text-right text-xs text-t2">{e.dueLabel}</span>
 								</li>
 							))}
-						</ul>
-					</Card>
-					<Card className="p-5">
-						<CardHeader title="Due this week" sub={`${dueThisWeek.length} issues · ${overdueInList} overdue`} action={<Link to="/$org/projects/$projectKey/calendar" params={{ org: org.slug, projectKey }} className="text-[13px] text-brand-600 hover:underline">Calendar</Link>} />
-						<ul className="mt-2 divide-y divide-border">
-							{dueThisWeek.length === 0 ? <li className="py-3 text-[13px] text-t3">Nothing due this week.</li> : null}
-							{dueThisWeek.map((t) => {
-								const d = dueLabel(t.dueAt!, now);
-								const m = memberById(t.assigneeId);
-								return (
-									<li key={t.key}>
-										<button type="button" onClick={() => setPanel(t.key)} className="flex w-full items-center gap-3 py-2.5 text-left text-[13px] hover:underline">
-											<TypeDot type={t.type} />
-											<span className="font-mono text-xs text-t2">{t.key}</span>
-											<span className="min-w-0 flex-1 truncate">{t.title}{t.status === 'Blocked' ? <StatusPill status="Blocked" className="ms-2" /> : null}</span>
-											{m ? <Avatar name={m.name} tint={m.tint} src={m.avatarUrl} size="sm" /> : <span className="grid size-6 place-items-center rounded-full bg-muted text-[10px] text-t3">?</span>}
-											<span className={cn('w-[72px] text-right text-xs', d.tone === 'muted' ? 'text-t2' : 'font-semibold text-high-fg')}>{d.label}</span>
-										</button>
-									</li>
-								);
-							})}
 						</ul>
 					</Card>
 				</div>

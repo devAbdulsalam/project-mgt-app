@@ -104,7 +104,7 @@ export function LoginOtpPage() {
 						value={<span className="text-sm">Why we verify</span>}
 						icon={<Lock size={14} />}
 						iconClass="text-white"
-						label="Engineers get SLA alerts by SMS and WhatsApp when data is poor. A verified number keeps those alerts reliable."
+						label="Your team gets urgent alerts by SMS and WhatsApp when data is poor. A verified number keeps those alerts reliable."
 					/>
 				</>
 			}

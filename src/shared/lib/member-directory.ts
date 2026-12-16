@@ -42,6 +42,7 @@ export function memberDtoToDomain(dto: MemberDto): TeamMember {
 		clientName: dto.client_name ?? undefined,
 		resendAvailableAt: dto.resend_available_at ? Date.parse(dto.resend_available_at) : undefined,
 		inviteResendCount: dto.invite_resend_count ?? undefined,
+		projectIds: dto.project_ids ?? [],
 		phone: dto.phone ?? undefined,
 		lastActiveAt: dto.last_active_at ? Date.parse(dto.last_active_at) : undefined,
 		joinedAt: dto.status === 'invited' || !dto.joined_at ? undefined : Date.parse(dto.joined_at),

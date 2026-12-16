@@ -23,28 +23,15 @@ interface OverviewDto {
 		created: number;
 		first_response_min: number | null;
 		first_response_min_previous: number | null;
-		sla_met_pct: number | null;
-		sla_met_pct_previous: number | null;
-		csat: number | null;
 	};
 	series: { bucket: string; whatsapp: number; email: number; phone: number; portal: number; internal: number }[];
-	sla: {
-		met_pct: number | null;
-		at_risk_pct: number | null;
-		breached_pct: number | null;
-		by_priority: { priority: string; pct: number | null; total: number }[];
-	};
-	top_clients: { id: string; name: string; industry: string | null; tier: string | null; open_tickets: number; health_pct: number | null }[];
+	top_clients: { id: string; name: string; industry: string | null; open_tickets: number }[];
 	client_total: number;
 	workload: { user_id: string; name: string; open_count: number; points: number }[];
 	needs_attention: (TicketDto & { client?: { id: string; name: string | null } | null })[];
 }
 
 const CHANNELS: Channel[] = ['whatsapp', 'email', 'phone', 'portal'];
-
-const PRIORITY_LABEL: Record<string, string> = { p1: 'P1 · Critical', p2: 'P2 · High', p3: 'P3 · Normal' };
-
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Same labels the mock series uses, so the chart reads identically in both modes. */
 function bucketLabel(iso: string, range: Range, timeZone: string) {
@@ -71,7 +58,6 @@ function fromDto(dto: OverviewDto, range: Range, timeZone: string): DashboardDat
 
 	const openDelta = k.open_at_start > 0 ? Math.round(((k.open - k.open_at_start) / k.open_at_start) * 100) : null;
 	const frtDelta = k.first_response_min !== null && k.first_response_min_previous !== null ? k.first_response_min - k.first_response_min_previous : null;
-	const slaDelta = k.sla_met_pct !== null && k.sla_met_pct_previous !== null ? Math.round((k.sla_met_pct - k.sla_met_pct_previous) * 10) / 10 : null;
 
 	const kpis: Kpi[] = [
 		{
@@ -94,18 +80,8 @@ function fromDto(dto: OverviewDto, range: Range, timeZone: string): DashboardDat
 				? { note: k.first_response_min === null ? 'No replies in this period' : 'Median · no earlier period to compare' }
 				: { trend: { direction: frtDelta > 0 ? 'up' : frtDelta < 0 ? 'down' : 'flat', label: `${signed(frtDelta)} min vs previous period`, good: frtDelta <= 0 } }),
 		},
-		{
-			id: 'sla',
-			label: 'SLA compliance',
-			value: k.sla_met_pct === null ? '—' : `${k.sla_met_pct}%`,
-			icon: 'shield',
-			tint: 'green',
-			...(slaDelta === null
-				? { note: k.sla_met_pct === null ? 'No SLA-bound tickets due in this period' : 'No earlier period to compare' }
-				: { trend: { direction: slaDelta > 0 ? 'up' : slaDelta < 0 ? 'down' : 'flat', label: `${signed(slaDelta)}% vs previous period`, good: slaDelta >= 0 } }),
-		},
-		// No ratings are collected yet, so this says so rather than showing a number.
-		{ id: 'csat', label: 'CSAT', value: '—', icon: 'smile', tint: 'yellow', note: 'No ratings collected yet' },
+		{ id: 'resolved', label: 'Resolved', value: String(k.resolved), icon: 'check', tint: 'green', note: 'Closed out this period' },
+		{ id: 'created', label: 'New tickets', value: String(k.created), icon: 'plus', tint: 'yellow', note: 'Raised this period' },
 	];
 
 	const series: SeriesPoint[] = dto.series.map((p) => ({
@@ -137,22 +113,11 @@ function fromDto(dto: OverviewDto, range: Range, timeZone: string): DashboardDat
 		kpis,
 		series,
 		share,
-		sla: {
-			metPct: dto.sla.met_pct,
-			breakdown: [
-				{ key: 'met', label: 'Met', pct: dto.sla.met_pct ?? 0, color: '#22a05b' },
-				{ key: 'risk', label: 'At risk', pct: dto.sla.at_risk_pct ?? 0, color: '#e0a100' },
-				{ key: 'breached', label: 'Breached', pct: dto.sla.breached_pct ?? 0, color: '#d93f3f' },
-			],
-			byPriority: dto.sla.by_priority.map((p) => ({ label: PRIORITY_LABEL[p.priority] ?? p.priority, pct: p.pct })),
-		},
 		clients: dto.top_clients.map((c) => ({
 			id: c.id,
 			name: c.name,
 			industry: c.industry ?? 'Client',
-			tier: c.tier ? capitalise(c.tier) : 'No tier',
 			openTickets: c.open_tickets,
-			healthPct: c.health_pct,
 		})),
 		clientTotal: dto.client_total,
 		needsAttention,
@@ -166,7 +131,6 @@ const EMPTY: DashboardData = {
 	kpis: [],
 	series: [],
 	share: [],
-	sla: { metPct: null, breakdown: [], byPriority: [] },
 	clients: [],
 	clientTotal: 0,
 	needsAttention: [],

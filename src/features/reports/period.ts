@@ -12,10 +12,10 @@ interface Totals {
 	created: number;
 	completed: number;
 	open_at_end: number;
-	overdue_open: number;
+	overdue_open?: number;
 	client_raised: number;
 	median_resolution_hours: number | null;
-	sla_met_pct: number | null;
+	sla_met_pct?: number | null;
 	story_points_done: number;
 	time_logged_hours: number;
 	completion_rate_pct?: number | null;
@@ -31,7 +31,7 @@ export interface PeriodSummaryDto {
 	previous: Totals;
 	series: { bucket: string; created: number; completed: number }[];
 	bucket: string;
-	projects: { project_id: string; key: string; name: string; created: number; completed: number; open_now: number; overdue: number }[];
+	projects: { project_id: string; key: string; name: string; created: number; completed: number; open_now: number; overdue?: number }[];
 	breakdown: { priority: { value: string; created: number; completed: number }[]; type: { value: string; created: number; completed: number }[] };
 	team: { user_id: string; name: string; email: string; completed: number; open_assigned: number; created: number; involved: number; comments: number; time_logged_hours: number; points_done: number }[];
 }
@@ -97,17 +97,15 @@ export function exportPeriodCsv(r: PeriodSummaryDto) {
 		['Created', r.totals.created, r.previous.created],
 		['Completed', r.totals.completed, r.previous.completed],
 		['Open at end', r.totals.open_at_end, r.previous.open_at_end],
-		['Overdue open', r.totals.overdue_open, r.previous.overdue_open],
 		['Raised by clients', r.totals.client_raised, r.previous.client_raised],
 		['Median resolution (h)', r.totals.median_resolution_hours ?? '', r.previous.median_resolution_hours ?? ''],
-		['SLA met %', r.totals.sla_met_pct ?? '', r.previous.sla_met_pct ?? ''],
 		['Time logged (h)', r.totals.time_logged_hours, r.previous.time_logged_hours],
 		[],
 		['Bucket', 'Created', 'Completed'],
 		...r.series.map((s) => [s.bucket.slice(0, 10), s.created, s.completed]),
 		[],
-		['Project', 'Created', 'Completed', 'Open now', 'Overdue'],
-		...r.projects.map((p) => [`${p.name} (${p.key})`, p.created, p.completed, p.open_now, p.overdue]),
+		['Project', 'Created', 'Completed', 'Open now'],
+		...r.projects.map((p) => [`${p.name} (${p.key})`, p.created, p.completed, p.open_now]),
 		[],
 		['Person', 'Completed', 'Open assigned', 'Created', 'Involved', 'Comments', 'Hours logged', 'Points done'],
 		...r.team.map((m) => [m.name, m.completed, m.open_assigned, m.created, m.involved, m.comments, m.time_logged_hours, m.points_done]),

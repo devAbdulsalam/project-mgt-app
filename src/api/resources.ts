@@ -90,6 +90,8 @@ export interface MemberDto {
 	invite_sent_at?: string | null;
 	invite_resend_count?: number | null;
 	resend_available_at?: string | null;
+	/** Projects the person was added to. */
+	project_ids?: string[];
 }
 
 export const useMembers = (org: string) => useOrgList<MemberDto>(org, '/members');

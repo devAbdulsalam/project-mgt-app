@@ -9,7 +9,6 @@ import {
 	Lock,
 	Paperclip,
 	Plus,
-	Shield,
 	X,
 } from 'lucide-react';
 import {
@@ -28,7 +27,6 @@ import {
 import { typeMeta } from '@/shared/ui/meta';
 import { priorityLabel } from '@/shared/ui/meta';
 import { cn } from '@/shared/lib/cn';
-import { fromDateInputValue } from '@/shared/lib/time';
 import {
 	clients,
 	epics,
@@ -121,7 +119,6 @@ const schema = z.object({
 	assigneeId: z.string().optional(),
 	reporterName: z.string().optional(),
 	labels: z.string().optional(),
-	dueDate: z.string().optional(),
 	sprint: z.string().optional(),
 	epicId: z.string().optional(),
 	/** "epic:<id>" for a project epic, "ticket:<id>" for an existing ticket. */
@@ -235,15 +232,11 @@ export function CreateTicketDialog({
 				? (clientQuery.data ?? []).map((c) => ({
 						id: c.id,
 						name: c.name,
-						tier: c.tier ?? 'Standard',
-						sites: c.profile?.sites ?? [],
 						contactName: c.primary_contact ?? '',
 					}))
 				: clients.map((c) => ({
 						id: c.id,
 						name: c.name,
-						tier: c.tier,
-						sites: c.sites,
 						contactName: c.contact.name,
 					})),
 		[live, clientQuery.data],
@@ -285,7 +278,6 @@ export function CreateTicketDialog({
 	);
 	const clientId = useWatch({ control, name: 'clientId' });
 	const title = useWatch({ control, name: 'title' });
-	const priority = useWatch({ control, name: 'priority' });
 	const labels = useWatch({ control, name: 'labels' });
 	const isService = project ? project.kind !== 'software' : type === 'support';
 
@@ -332,19 +324,6 @@ export function CreateTicketDialog({
 		);
 	}, [title, allTickets, live]);
 
-	// Suggested assignee: on-call for the client's region
-	const suggested = useMemo(() => {
-		if (!client) return undefined;
-		if (live) return undefined;
-		const region = client.sites[0]?.split(' ')[0];
-		return (
-			team.find(
-				(m) =>
-					m.role === 'Field engineer' && region && m.base.startsWith(region),
-			) ?? team.find((m) => m.role === 'Support agent')
-		);
-	}, [client, live]);
-
 	// Draft autosave
 	const values = useWatch({ control });
 	useEffect(() => {
@@ -390,7 +369,6 @@ export function CreateTicketDialog({
 			priority: v.priority,
 			channel: isService ? 'internal' : 'internal',
 			clientId: isService && !who.isClient ? v.clientId : undefined,
-			site: client?.sites[0],
 			assigneeId: who.isClient ? undefined : v.assigneeId || undefined,
 			reporterName: who.isClient ? undefined : v.reporterName || undefined,
 			reporterIsClient: who.isClient || (!!v.reporterName && !!client),
@@ -399,7 +377,6 @@ export function CreateTicketDialog({
 				.map((s) => s.trim().toLowerCase().replace(/\s+/g, '-'))
 				.filter(Boolean),
 			description: v.description,
-			dueAt: fromDateInputValue(v.dueDate ?? ''),
 			sprint: v.sprint || undefined,
 			epicId: v.parent?.startsWith('epic:') ? v.parent.slice(5) : undefined,
 			parentId: v.parent?.startsWith('ticket:') ? v.parent.slice(7) : undefined,
@@ -966,20 +943,6 @@ export function CreateTicketDialog({
 											</option>
 										))}
 									</Select>
-									{suggested ? (
-										<button
-											type="button"
-											className="mt-1.5 text-xs text-brand-600 hover:underline"
-											onClick={() =>
-												setValue('assigneeId', suggested.id, {
-													shouldDirty: true,
-												})
-											}
-										>
-											Suggested: {suggested.name} · on-call for{' '}
-											{client?.sites[0]?.split(' ')[0]}
-										</button>
-									) : null}
 								</>
 							)}
 						</Field>
@@ -1022,23 +985,6 @@ export function CreateTicketDialog({
 							</>
 						)}
 					</Field>
-					<Field
-						label="Due date"
-						hint={isService ? '(defaults to SLA)' : undefined}
-					>
-						{(id) => <Input id={id} type="date" {...register('dueDate')} />}
-					</Field>
-					{isService && client ? (
-						<div className="text-xs text-t2">
-							<div className="mb-1 font-semibold">SLA policy</div>
-							<span className="inline-flex items-center gap-1.5 text-t1">
-								<Shield size={13} className="text-success" aria-hidden />
-								{client.tier.split(' ')[0]} · response{' '}
-								{{ P1: '15m', P2: '1h', P3: '4h', P4: '8h' }[priority]} ·
-								resolve {{ P1: '4h', P2: '8h', P3: '2d', P4: '5d' }[priority]}
-							</span>
-						</div>
-					) : null}
 					<Controller
 						control={control}
 						name="createAnother"

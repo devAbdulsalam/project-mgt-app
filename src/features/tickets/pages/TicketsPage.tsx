@@ -167,11 +167,10 @@ export function TicketsPage() {
 	const search = useSearch({ from: '/authed/$org/tickets' });
 	const params = useParams({ strict: false }) as { key?: string };
 	const tickets = useDb((s) => s.tickets);
-	const now = useNow(60_000);
 	// Mobile tab chips; the list itself gets its counts from useTicketList.
 	const counts = useMemo(
-		() => (isLiveApi() ? ({} as Record<string, number>) : tabCounts(tickets, user.id, now)),
-		[tickets, user.id, now],
+		() => (isLiveApi() ? ({} as Record<string, number>) : tabCounts(tickets, user.id)),
+		[tickets, user.id],
 	);
 
 	const onSearchChange = useCallback(
@@ -181,7 +180,7 @@ export function TicketsPage() {
 	const open = (key: string) => navigate({ to: '/$org/tickets/$key', params: { org: org.slug, key }, search });
 	const create = () => navigate({ to: '/$org/tickets/new', params: { org: org.slug }, search });
 
-	const mobileTabs = (['open', 'unassigned', 'mine', 'risk', 'resolved'] as TicketTab[]).map((t) => ({ key: t, label: t === 'open' ? 'All' : tabLabels[t], count: counts[t] }));
+	const mobileTabs = (['open', 'unassigned', 'mine', 'resolved'] as TicketTab[]).map((t) => ({ key: t, label: t === 'open' ? 'All' : tabLabels[t], count: counts[t] }));
 
 	return (
 		<AppShell

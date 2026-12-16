@@ -85,13 +85,13 @@ export function LoginPage() {
 			panel={
 				<>
 					<PanelHeadline title="Support tickets and project work, in one calm place.">
-						Track SLAs, run sprints, plan roadmaps and keep customers informed —
+						Log tickets, run sprints, plan roadmaps and keep customers informed —
 						from the same issue, on any screen.
 					</PanelHeadline>
 					<div className="mt-8 grid max-w-[460px] grid-cols-2 gap-3">
 						<PanelTile
-							value="94.2%"
-							label="SLA compliance this month"
+							value="1 inbox"
+							label="For every client request"
 							icon={<Shield size={16} />}
 							iconClass="text-[#8fd3b5]"
 						/>

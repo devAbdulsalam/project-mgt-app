@@ -1,9 +1,9 @@
-import { ArrowDownRight, ArrowUpRight, Clock, Shield, Smile, Ticket } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CheckCircle2, Clock, Plus, Ticket } from 'lucide-react';
 import { Card } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import type { Kpi } from '@/mocks/data';
 
-const icons = { ticket: Ticket, clock: Clock, shield: Shield, smile: Smile };
+const icons = { ticket: Ticket, clock: Clock, check: CheckCircle2, plus: Plus };
 const tints = {
 	teal: 'bg-brand-100 text-brand-900',
 	blue: 'bg-info-bg text-info-fg',

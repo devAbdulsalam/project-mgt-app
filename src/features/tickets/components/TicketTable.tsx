@@ -14,7 +14,7 @@ import { transitions } from '@/mocks/seed';
 import { toast } from '@/shared/lib/toast-store';
 import type { Ticket } from '@/mocks/types';
 import { useActor } from '../hooks/useActor';
-import { AssigneeCell, KeyText, SlaCountdown } from './TicketBits';
+import { AssigneeCell, KeyText } from './TicketBits';
 
 export function TicketTable({
 	tickets,
@@ -54,13 +54,12 @@ export function TicketTable({
 						<th className="px-3.5 py-3">Key</th>
 						<th className="px-3.5 py-3">Subject</th>
 						<th className="px-3.5 py-3 whitespace-nowrap">
-							{showProject ? 'Project' : 'Client · Site'}
+							{showProject ? 'Project' : 'Client'}
 						</th>
 						<th className="px-3.5 py-3">Channel</th>
 						<th className="px-3.5 py-3">Priority</th>
 						<th className="px-3.5 py-3">Status</th>
 						<th className="px-3.5 py-3">Engineer</th>
-						<th className="px-3.5 py-3">SLA</th>
 						<th className="px-3.5 py-3">Updated</th>
 						<th className="w-10 px-2 py-3" />
 					</tr>
@@ -138,10 +137,7 @@ function Row({
 				{showProject ? (
 					<div className="text-t1">{project?.name ?? t.projectKey}</div>
 				) : client ? (
-					<>
-						<div className="text-t1 whitespace-nowrap">{client.name}</div>
-						<div className="text-xs text-t2">{t.site}</div>
-					</>
+					<div className="text-t1 whitespace-nowrap">{client.name}</div>
 				) : (
 					<div className="text-t2">{project?.name ?? '—'}</div>
 				)}
@@ -157,9 +153,6 @@ function Row({
 			</td>
 			<td className="px-3.5 py-3 whitespace-nowrap">
 				<AssigneeCell assigneeId={t.assigneeId} short />
-			</td>
-			<td className="px-3.5 py-3 whitespace-nowrap">
-				<SlaCountdown ticket={t} now={now} />
 			</td>
 			<td className="px-3.5 py-3 whitespace-nowrap text-t2">
 				{relativeTime(t.updatedAt, now)}

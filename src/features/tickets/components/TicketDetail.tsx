@@ -11,7 +11,6 @@ import type { Ticket } from '@/mocks/types';
 import { useActor } from '../hooks/useActor';
 import { useTicketActions as useLiveTicketActions } from '../hooks/useTicketActions';
 import { useTicketDetail } from '../hooks/useTicketDetail';
-import { SlaCountdown } from './TicketBits';
 import { ActivityList, AttachmentList, CommentComposer, CommentList, DescriptionBlock, LabelsEditor, LinkedIssues, PropertyList, StatusMenu, SubtaskList } from './TicketDetailParts';
 
 type Tab = 'comments' | 'activity' | 'attachments';
@@ -62,7 +61,7 @@ function TitleEditor({ ticket, className }: { ticket: Ticket; className?: string
 	const update = useDb((s) => s.updateTicket);
 	const [editing, setEditing] = useState(false);
 	const [draft, setDraft] = useState(ticket.title);
-	if (ticket.clientView) return <span className={className}>{ticket.title}</span>;
+	if (ticket.readOnly) return <span className={className}>{ticket.title}</span>;
 	if (editing) {
 		return (
 			<input
@@ -122,7 +121,7 @@ function MoreMenu({ ticket, onClose, orgSlug }: { ticket: Ticket; onClose: () =>
 					),
 					icon: <Maximize2 size={14} />,
 				},
-				...(ticket.clientView ? [] : [{ key: 'delete', label: 'Delete ticket', icon: <Trash2 size={14} />, danger: true, onSelect: a.remove }]),
+				...(ticket.clientView || ticket.canShare === false ? [] : [{ key: 'delete', label: 'Delete ticket', icon: <Trash2 size={14} />, danger: true, onSelect: a.remove }]),
 			]}
 		/>
 	);
@@ -188,15 +187,17 @@ export function TicketPanel({ ticket, onClose, orgSlug }: { ticket: Ticket; onCl
 						<StatusMenu ticket={ticket} />
 						{ticket.clientView ? null : (
 						<>
-						{a.canResolve ? (
+						{a.canResolve && !ticket.readOnly ? (
 							<Button variant="soft" size="md" onClick={a.resolve}>
 								<Check size={14} aria-hidden /> Resolve
 							</Button>
 						) : null}
+						{!ticket.readOnly || !ticket.assigneeId ? (
 						<Button variant="ghost" size="md" onClick={a.assignMe}>
 							<UserPlus size={14} aria-hidden /> {a.mine ? 'Unassign me' : 'Assign to me'}
 						</Button>
-						<Menu
+						) : null}
+						{ticket.readOnly ? <span className="text-xs text-t3">You can comment; only its creator, assignee or an admin changes it.</span> : <Menu
 							width="w-40"
 							trigger={({ toggle, buttonProps }) => (
 								<Button variant="ghost" size="md" onClick={toggle} {...buttonProps}>
@@ -204,7 +205,7 @@ export function TicketPanel({ ticket, onClose, orgSlug }: { ticket: Ticket; onCl
 								</Button>
 							)}
 							items={[15, 30, 60, 120].map((m) => ({ key: String(m), label: `+ ${m >= 60 ? `${m / 60}h` : `${m}m`}`, onSelect: () => a.log(m) }))}
-						/>
+						/>}
 						{viewers.length ? (
 							<span className="ms-auto flex items-center gap-1 text-xs text-t3">
 								<span className="flex -space-x-1.5">
@@ -292,11 +293,6 @@ export function TicketMobilePage({ ticket, onClose, orgSlug }: { ticket: Ticket;
 				<div className="mt-3 flex flex-wrap items-center gap-2" data-tour="ticket-status">
 					<StatusMenu ticket={ticket} dark />
 					<PriorityPill priority={ticket.priority} long className="h-8 px-3 text-[13px]" />
-					{ticket.sla ? (
-						<span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px]">
-							<Timer size={14} /> <SlaCountdown ticket={ticket} now={now} className="text-white" />
-						</span>
-					) : null}
 				</div>
 			</header>
 
@@ -337,15 +333,17 @@ export function TicketMobilePage({ ticket, onClose, orgSlug }: { ticket: Ticket;
 			<div className="fixed inset-x-0 bottom-0 space-y-2.5 border-t border-border bg-canvas p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
 				{ticket.clientView ? null : (
 				<div className="flex gap-2.5">
-					{a.canResolve ? (
+					{a.canResolve && !ticket.readOnly ? (
 						<Button variant="primary" size="lg" className="flex-1 h-12 text-[15px]" onClick={a.resolve}>
 							Resolve <Check size={16} aria-hidden />
 						</Button>
 					) : null}
+					{!ticket.readOnly || !ticket.assigneeId ? (
 					<Button size="lg" className="flex-1 h-12 text-[15px]" onClick={a.assignMe}>
 						{a.mine ? 'Unassign me' : 'Assign to me'}
 					</Button>
-					<Menu
+					) : null}
+					{ticket.readOnly ? null : <Menu
 						align="end"
 						width="w-36"
 						trigger={({ toggle, buttonProps }) => (
@@ -354,7 +352,7 @@ export function TicketMobilePage({ ticket, onClose, orgSlug }: { ticket: Ticket;
 							</Button>
 						)}
 						items={[15, 30, 60].map((m) => ({ key: String(m), label: `+ ${m} min`, onSelect: () => a.log(m) }))}
-					/>
+					/>}
 				</div>
 				)}
 				<div data-tour="ticket-composer"><CommentComposer ticket={ticket} /></div>

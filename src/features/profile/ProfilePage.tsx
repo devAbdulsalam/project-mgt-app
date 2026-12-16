@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { ArrowRight, Bell, Building2, Camera, Check, CheckCircle2, ChevronRight, Eye, Keyboard, Loader2, Lock, Map, MapPin, Shield, Trash2, User as UserIcon, CalendarDays, X } from 'lucide-react';
+import { ArrowRight, Bell, Building2, Camera, Check, CheckCircle2, ChevronRight, Eye, Loader2, Lock, Shield, Trash2, User as UserIcon, CalendarDays, X } from 'lucide-react';
 import { AppShell, MobileHeader } from '@/shared/layouts/AppShell';
 import { LogoutDialog } from '@/shared/layouts/LogoutDialog';
-import { Avatar, Button, Card, CardHeader, Field, Input, Kbd, Pill, Select, Switch, Textarea } from '@/shared/ui';
+import { Avatar, Button, Card, CardHeader, Field, Input, Kbd, Pill, PriorityPill, Select, Switch, Textarea } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore } from '@/shared/lib/auth-store';
 import { toast } from '@/shared/lib/toast-store';
@@ -15,7 +15,8 @@ import { useDb } from '@/mocks/db';
 import type { User } from '@/mocks/data';
 import { passwordStrength } from '@/features/auth/lib/password';
 import { PasswordInput, PasswordStrengthMeter } from '@/features/auth/components/PasswordInput';
-import { fileToAvatarDataUrl, profileSections, type ProfileSearch } from './model';
+import { fileToAvatarDataUrl, profileSections, type ProfileSearch, type ProfileSection as SectionKey } from './model';
+import { useMyWork } from '@/features/inbox/hooks/useMyWork';
 import { acceptInvitation, declineInvitation, listInvitations, type Invitation } from '@/features/auth/live';
 
 function Row({ label, sub, children }: { label: ReactNode; sub?: ReactNode; children: ReactNode }) {
@@ -127,23 +128,24 @@ function ProfileSection({ user }: { user: User }) {
 	const org = useAuthStore((s) => s.org)!;
 	const members = useDb((s) => s.members);
 	const [first, ...rest] = user.name.split(' ');
-	const [d, setD] = useState({ first: first ?? '', last: rest.join(' '), displayName: user.displayName ?? '', title: user.title ?? user.role, team: user.team ?? 'Service desk · Lagos', phone: user.phone ?? '', base: user.base ?? 'Lagos · Ikeja office', timezone: user.timezone ?? 'West Africa Time (GMT+1)', languages: user.languages ?? ['English'], signature: user.signature ?? '' });
+	const initial = { first: first ?? '', last: rest.join(' '), displayName: user.displayName ?? '', title: user.title ?? user.role, team: user.team ?? '', phone: user.phone ?? '', timezone: user.timezone ?? 'West Africa Time (GMT+1)', languages: user.languages ?? ['English'], signature: user.signature ?? '' };
+	const [d, setD] = useState(initial);
 	const [preview, setPreview] = useState(false);
-	const dirty = JSON.stringify(d) !== JSON.stringify({ first: first ?? '', last: rest.join(' '), displayName: user.displayName ?? '', title: user.title ?? user.role, team: user.team ?? 'Service desk · Lagos', phone: user.phone ?? '', base: user.base ?? 'Lagos · Ikeja office', timezone: user.timezone ?? 'West Africa Time (GMT+1)', languages: user.languages ?? ['English'], signature: user.signature ?? '' });
+	const dirty = JSON.stringify(d) !== JSON.stringify(initial);
 	const teams = Array.from(new Set(members.map((m) => m.team)));
 	const live = isLiveApi();
 	const saveLive = useSaveProfile();
 	const save = async () => {
 		if (live) {
 			try {
-				await saveLive({ name: `${d.first.trim()} ${d.last.trim()}`.trim(), phone: d.phone.trim() || null, display_name: d.displayName, title: d.title, team: d.team, base: d.base, timezone: d.timezone, languages: d.languages, signature: d.signature });
+				await saveLive({ name: `${d.first.trim()} ${d.last.trim()}`.trim(), phone: d.phone.trim() || null, display_name: d.displayName, title: d.title, team: d.team, timezone: d.timezone, languages: d.languages, signature: d.signature });
 				toast('Profile saved', { tone: 'success' });
 			} catch (err) {
 				toast(err instanceof ApiError ? Object.values(err.fieldErrors)[0]?.[0] ?? err.message : 'Could not save your profile.', { tone: 'danger' });
 			}
 			return;
 		}
-		updateUser({ name: `${d.first.trim()} ${d.last.trim()}`.trim(), displayName: d.displayName, title: d.title, team: d.team, phone: d.phone, phoneVerified: d.phone === user.phone ? user.phoneVerified : false, base: d.base, timezone: d.timezone, languages: d.languages, signature: d.signature });
+		updateUser({ name: `${d.first.trim()} ${d.last.trim()}`.trim(), displayName: d.displayName, title: d.title, team: d.team, phone: d.phone, phoneVerified: d.phone === user.phone ? user.phoneVerified : false, timezone: d.timezone, languages: d.languages, signature: d.signature });
 		toast('Profile saved', { tone: 'success' });
 	};
 	return (
@@ -153,8 +155,8 @@ function ProfileSection({ user }: { user: User }) {
 					<AvatarEditor user={user} />
 					<div className="min-w-0 flex-1">
 						<h2 className="text-[22px] font-semibold">{user.name}</h2>
-						<p className="text-[13px] text-t2">{user.title ?? user.role} · {org.name} · {user.base?.split(' · ')[0] ?? 'Lagos'}</p>
-						<div className="mt-2 flex flex-wrap gap-1.5"><Pill tone={user.available === false ? 'closed' : 'done'}><span className="size-1.5 rounded-full bg-current" /> {user.available === false ? 'Away' : 'Available'}</Pill><Pill tone="teal">{user.role}</Pill><Pill tone="closed">Member since {user.memberSince ?? 'Sep 2026'}</Pill><AvatarNote user={user} /></div>
+						<p className="text-[13px] text-t2">{[user.title || user.role, org.name].filter(Boolean).join(' · ')}</p>
+						<div className="mt-2 flex flex-wrap gap-1.5"><Pill tone={user.available === false ? 'closed' : 'done'}><span className="size-1.5 rounded-full bg-current" /> {user.available === false ? 'Away' : 'Available'}</Pill><Pill tone="teal">{user.role}</Pill>{user.memberSince ? <Pill tone="closed">Member since {user.memberSince}</Pill> : null}<AvatarNote user={user} /></div>
 					</div>
 					<div className="flex gap-2"><Button onClick={() => setPreview(true)}><Eye size={15} aria-hidden /> View as others see</Button><Button variant="primary" onClick={() => { void save(); }} disabled={!dirty}>Save changes</Button></div>
 				</div>
@@ -164,22 +166,22 @@ function ProfileSection({ user }: { user: User }) {
 				<div className="mt-2">
 					<Row label="Full name" sub="As it should appear on tickets"><div className="grid gap-2 sm:grid-cols-2"><Input value={d.first} onChange={(e) => setD({ ...d, first: e.target.value })} aria-label="First name" /><Input value={d.last} onChange={(e) => setD({ ...d, last: e.target.value })} aria-label="Last name" /></div></Row>
 					<Row label="Display name" sub="Used in client-facing replies"><Input value={d.displayName} onChange={(e) => setD({ ...d, displayName: e.target.value })} placeholder={`${d.first} from ${org.name.split(' ')[0]} Support`} className="max-w-md" aria-label="Display name" /></Row>
-					<Row label="Job title & team"><div className="grid gap-2 sm:grid-cols-2"><Input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} aria-label="Job title" />{live ? <Input value={d.team} onChange={(e) => setD({ ...d, team: e.target.value })} placeholder="Team" aria-label="Team" /> : <Select value={d.team} onChange={(e) => setD({ ...d, team: e.target.value })} aria-label="Team">{Array.from(new Set([d.team, ...teams])).map((t) => <option key={t}>{t}</option>)}</Select>}</div></Row>
-					<Row label="Work email" sub="Sign-in and notifications"><Input readOnly value={user.email} className="max-w-md bg-muted" trailing={<CheckCircle2 size={15} className="text-success" aria-label="Verified" />} aria-label="Work email" /><p className="mt-1.5 text-xs text-t2">{live ? 'Used to sign in · contact an admin to change it' : 'Verified · managed by Google Workspace'}</p></Row>
-					<Row label="Mobile number" sub="OTP, SLA alerts, WhatsApp"><div className="flex flex-wrap items-center gap-2"><Input readOnly value="🇳🇬 +234" className="w-28 bg-muted" aria-label="Country code" /><Input value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} className="w-44" aria-label="Mobile number" />{live ? null : user.phoneVerified && d.phone === user.phone ? <Pill tone="done">Verified</Pill> : <Button size="sm" onClick={() => { updateUser({ phone: d.phone, phoneVerified: true }); toast('Code sent by SMS and WhatsApp', { description: 'Demo: number marked verified.' }); }}>Verify</Button>}</div></Row>
-					<Row label="Base location" sub="Used for dispatch and travel time"><div className="grid gap-2 sm:grid-cols-2"><Select value={d.base} onChange={(e) => setD({ ...d, base: e.target.value })} leading={<Map size={14} />} aria-label="Base location">{['Lagos · Ikeja office', 'Lagos · Lekki base', 'Lagos · Yaba', 'Abuja · Wuse 2', 'Port Harcourt · Trans Amadi', 'Kano · Bompai', 'Remote'].map((b) => <option key={b}>{b}</option>)}</Select><Select value={d.timezone} onChange={(e) => setD({ ...d, timezone: e.target.value })} aria-label="Timezone"><option>West Africa Time (GMT+1)</option><option>GMT</option><option>Gulf Standard Time (GMT+4)</option></Select></div></Row>
+					<Row label="Job title & team"><div className="grid gap-2 sm:grid-cols-2"><Input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} aria-label="Job title" />{live ? <Input value={d.team} onChange={(e) => setD({ ...d, team: e.target.value })} placeholder="Team" aria-label="Team" /> : <Select value={d.team} onChange={(e) => setD({ ...d, team: e.target.value })} aria-label="Team">{Array.from(new Set([d.team, ...teams])).map((t) => <option key={t} value={t}>{t || 'No team'}</option>)}</Select>}</div></Row>
+					<Row label="Work email" sub="Sign-in and notifications"><Input readOnly value={user.email} className="max-w-md bg-muted" trailing={<CheckCircle2 size={15} className="text-success" aria-label="Verified" />} aria-label="Work email" /><p className="mt-1.5 text-xs text-t2">Used to sign in · contact an admin to change it</p></Row>
+					<Row label="Mobile number" sub="For calls and WhatsApp"><div className="flex flex-wrap items-center gap-2"><Input value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} placeholder="+234 …" className="w-56" aria-label="Mobile number" />{live ? null : user.phoneVerified && d.phone === user.phone ? <Pill tone="done">Verified</Pill> : <Button size="sm" onClick={() => { updateUser({ phone: d.phone, phoneVerified: true }); toast('Code sent by SMS and WhatsApp', { description: 'Demo: number marked verified.' }); }}>Verify</Button>}</div></Row>
+					<Row label="Timezone"><Select value={d.timezone} onChange={(e) => setD({ ...d, timezone: e.target.value })} className="max-w-xs" aria-label="Timezone"><option>West Africa Time (GMT+1)</option><option>GMT</option><option>Gulf Standard Time (GMT+4)</option></Select></Row>
 					<Row label="Languages" sub="Reply templates and client translation"><div className="flex flex-wrap gap-1.5">{['English', 'Yoruba', 'Hausa', 'Igbo', 'Pidgin', 'French'].map((l) => { const on = d.languages.includes(l); return <button key={l} type="button" onClick={() => setD({ ...d, languages: on ? d.languages.filter((x) => x !== l) : [...d.languages, l] })} className={cn('rounded-sm px-3 py-1.5 text-[13px]', on ? 'bg-brand-100 font-medium text-brand-900' : 'border border-border-strong text-t2 hover:bg-muted')} aria-pressed={on}>{l}</button>; })}</div></Row>
 					<Row label="Email signature" sub="Appended to email replies"><Textarea rows={3} value={d.signature} onChange={(e) => setD({ ...d, signature: e.target.value })} className="max-w-xl" aria-label="Email signature" /></Row>
 				</div>
-				<div className="mt-4 flex justify-end gap-3"><Button variant="ghost" disabled={!dirty} onClick={() => setD({ first: first ?? '', last: rest.join(' '), displayName: user.displayName ?? '', title: user.title ?? user.role, team: user.team ?? 'Service desk · Lagos', phone: user.phone ?? '', base: user.base ?? 'Lagos · Ikeja office', timezone: user.timezone ?? 'West Africa Time (GMT+1)', languages: user.languages ?? ['English'], signature: user.signature ?? '' })}>Discard</Button><Button variant="primary" onClick={() => { void save(); }} disabled={!dirty}>Save changes</Button></div>
+				<div className="mt-4 flex justify-end gap-3"><Button variant="ghost" disabled={!dirty} onClick={() => setD(initial)}>Discard</Button><Button variant="primary" onClick={() => { void save(); }} disabled={!dirty}>Save changes</Button></div>
 			</Card>
 			{preview ? (
 				<div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(27,42,50,.35)] p-4" onClick={() => setPreview(false)} role="dialog" aria-label="How others see you">
 					<div className="card w-full max-w-sm p-6 text-center" onClick={(e) => e.stopPropagation()}>
 						<Avatar name={user.name} tint={user.avatarTint ?? 'teal'} src={user.avatarUrl} className="mx-auto size-20 text-2xl" />
 						<b className="mt-3 block text-lg">{d.displayName || user.name}</b>
-						<span className="text-[13px] text-t2">{d.title} · {org.name}</span>
-						<div className="mt-3 rounded-[10px] bg-muted p-3 text-left text-[13px]"><span className="text-xs text-t2">WhatsApp reply preview</span><p className="mt-1">Good morning Mr Bakare, thanks for the photo. I've logged this as P1 (KS-2043).<br /><span className="text-t2">— {d.displayName || user.name}</span></p></div>
+						<span className="text-[13px] text-t2">{[d.title, org.name].filter(Boolean).join(' · ')}</span>
+						<div className="mt-3 rounded-[10px] bg-muted p-3 text-left text-[13px]"><span className="text-xs text-t2">WhatsApp reply preview</span><p className="mt-1">Hi, thanks for getting in touch. I've logged this and will keep you posted.<br /><span className="text-t2">— {d.displayName || user.name}</span></p></div>
 						<Button className="mt-4" onClick={() => setPreview(false)}>Close</Button>
 					</div>
 				</div>
@@ -259,7 +261,7 @@ function SecuritySection({ user }: { user: User }) {
 			</Card>
 			<div className="space-y-4">
 				<Card className="p-6"><CardHeader title="Two-step verification" sub={live ? 'Ask for an emailed code as well as your password when you sign in.' : undefined} />{live ? <label className="mt-3 flex items-center gap-3 text-[13px]"><Switch on={user.twoFactor ?? false} onChange={(v) => { void setTwoFactor(v); }} label="Two-step verification" /> Email a one-time code at sign-in</label> : <><label className="mt-3 flex items-center gap-3 text-[13px]"><Switch on={user.twoFactor ?? true} onChange={(v) => { updateUser({ twoFactor: v }); toast(v ? '2FA enabled' : '2FA disabled', { tone: v ? 'success' : 'danger' }); }} label="Two-step verification" /> Authenticator app · WhatsApp/SMS backup</label><Button size="sm" className="mt-3" onClick={() => toast('Recovery codes', { description: 'Downloaded 8 one-time codes.' })}>Recovery codes</Button></>}</Card>
-				<Card className="p-6"><CardHeader title="Active sessions" />{live ? <ul className="mt-2 divide-y divide-border text-[13px]">{devices.isPending ? <li className="py-2.5 text-t2">Loading…</li> : (devices.data ?? []).map((dv) => <li key={dv.id} className="flex items-center gap-3 py-2.5"><span className="min-w-0 flex-1">{describeDevice(dv.user_agent)}<span className="block text-xs text-t2">{dv.ip ? `${dv.ip} · ` : ''}{dv.current ? 'now' : relativeTime(Date.parse(dv.last_active_at), now)}</span></span>{dv.current ? <Pill tone="done">Current</Pill> : <Button size="sm" variant="ghost" onClick={() => { void revoke(dv.id); }}>Revoke</Button>}</li>)}</ul> : <ul className="mt-2 divide-y divide-border text-[13px]">{[['This browser · Lagos', 'now', true], ['Engineer app · iPhone', '3 min ago', false]].map(([l, t, cur]) => <li key={l as string} className="flex items-center gap-3 py-2.5"><span className="min-w-0 flex-1">{l as string}<span className="block text-xs text-t2">{t as string}</span></span>{cur ? <Pill tone="done">Current</Pill> : <Button size="sm" variant="ghost" onClick={() => toast('Session revoked', { tone: 'success' })}>Revoke</Button>}</li>)}</ul>}</Card>
+				<Card className="p-6"><CardHeader title="Active sessions" />{live ? <ul className="mt-2 divide-y divide-border text-[13px]">{devices.isPending ? <li className="py-2.5 text-t2">Loading…</li> : (devices.data ?? []).map((dv) => <li key={dv.id} className="flex items-center gap-3 py-2.5"><span className="min-w-0 flex-1">{describeDevice(dv.user_agent)}<span className="block text-xs text-t2">{dv.ip ? `${dv.ip} · ` : ''}{dv.current ? 'now' : relativeTime(Date.parse(dv.last_active_at), now)}</span></span>{dv.current ? <Pill tone="done">Current</Pill> : <Button size="sm" variant="ghost" onClick={() => { void revoke(dv.id); }}>Revoke</Button>}</li>)}</ul> : <ul className="mt-2 divide-y divide-border text-[13px]"><li className="flex items-center gap-3 py-2.5"><span className="min-w-0 flex-1">{describeDevice(navigator.userAgent)}<span className="block text-xs text-t2">now</span></span><Pill tone="done">Current</Pill></li></ul>}</Card>
 			</div>
 		</div>
 	);
@@ -269,14 +271,13 @@ function AvailabilitySection({ user }: { user: User }) {
 	const updateUser = useAuthStore((s) => s.updateUser);
 	const updateMember = useDb((s) => s.updateMember);
 	const ooo = user.outOfOffice ?? { on: false };
-	const setAvailable = (v: boolean) => { updateUser({ available: v }); updateMember(user.id, { presence: v ? 'Active' : 'Away' }); toast(v ? 'You are available for dispatch' : 'Marked as away', { tone: v ? 'success' : 'default' }); };
+	const setAvailable = (v: boolean) => { updateUser({ available: v }); updateMember(user.id, { presence: v ? 'Active' : 'Away' }); toast(v ? 'You are available' : 'Marked as away', { tone: v ? 'success' : 'default' }); };
 	return (
 		<div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
 			<Card className="p-6">
-				<CardHeader title="Availability" sub={isLiveApi() ? 'Saved in this browser only · not yet shared with dispatch.' : 'Dispatch and auto-assign only pick people who are available.'} />
+				<CardHeader title="Availability" sub={isLiveApi() ? 'Saved in this browser only · not yet shared with your team.' : 'Auto-assign only picks people who are available.'} />
 				<div className="mt-2">
-					<Row label="Status" sub={user.available === false ? 'Away · not auto-assigned' : `Available for dispatch · until ${user.availableUntil ?? '17:00'}`}><Switch on={user.available !== false} onChange={setAvailable} label="Available" /></Row>
-					<Row label="Share live location" sub="Only while on a visit"><Switch on={!!user.shareLocation} onChange={(v) => updateUser({ shareLocation: v })} label="Share live location" /></Row>
+					<Row label="Status" sub={user.available === false ? 'Away · not auto-assigned' : 'Available'}><Switch on={user.available !== false} onChange={setAvailable} label="Available" /></Row>
 					<Row label="Shift"><Select value={user.shift ?? 'Mon–Fri · 08:00–18:00'} onChange={(e) => updateUser({ shift: e.target.value })} className="max-w-xs" aria-label="Shift"><option>Mon–Fri · 08:00–18:00</option><option>Mon–Sat · 08:00–17:00</option><option>Early · 07:00–15:00</option><option>Late · 12:00–20:00</option></Select></Row>
 				</div>
 			</Card>
@@ -285,7 +286,7 @@ function AvailabilitySection({ user }: { user: User }) {
 				<div className="mt-2">
 					<Row label="Out of office"><Switch on={ooo.on} onChange={(v) => updateUser({ outOfOffice: { ...ooo, on: v } })} label="Out of office" /></Row>
 					<Row label="Dates"><div className="grid grid-cols-2 gap-2 max-w-sm"><Input type="date" value={ooo.from ?? ''} onChange={(e) => updateUser({ outOfOffice: { ...ooo, from: e.target.value } })} aria-label="From" /><Input type="date" value={ooo.to ?? ''} onChange={(e) => updateUser({ outOfOffice: { ...ooo, to: e.target.value } })} aria-label="To" /></div></Row>
-					<Row label="Note"><Textarea rows={2} value={ooo.note ?? ''} onChange={(e) => updateUser({ outOfOffice: { ...ooo, note: e.target.value } })} placeholder="I'm away until Monday; Funke covers Lekki Fintech." className="max-w-md" aria-label="Out of office note" /></Row>
+					<Row label="Note"><Textarea rows={2} value={ooo.note ?? ''} onChange={(e) => updateUser({ outOfOffice: { ...ooo, note: e.target.value } })} placeholder="I'm away until Monday. For anything urgent, contact the team lead." className="max-w-md" aria-label="Out of office note" /></Row>
 				</div>
 			</Card>
 		</div>
@@ -300,7 +301,7 @@ function LanguageSection({ user }: { user: User }) {
 		saveLive({ timezone }).catch((e) => toast(e instanceof ApiError ? e.message : 'Could not save your timezone', { tone: 'danger' }));
 	};
 	return (
-		<Card className="p-6"><CardHeader title="Language & region" /><div className="mt-2"><Row label="App language"><Select className="max-w-xs" defaultValue="English (NG)" aria-label="App language"><option>English (NG)</option><option>Yoruba</option><option>Hausa</option><option>Igbo</option></Select></Row><Row label="Timezone"><Select value={user.timezone ?? 'West Africa Time (GMT+1)'} onChange={(e) => setTimezone(e.target.value)} className="max-w-xs" aria-label="Timezone"><option>West Africa Time (GMT+1)</option><option>GMT</option><option>Gulf Standard Time (GMT+4)</option></Select></Row><Row label="Date & time"><Input readOnly value="10 Sep 2026 · 24h" className="max-w-xs bg-muted" aria-label="Date format" /></Row></div></Card>
+		<Card className="p-6"><CardHeader title="Language & region" /><div className="mt-2"><Row label="App language"><Select className="max-w-xs" defaultValue="English (NG)" aria-label="App language"><option>English (NG)</option><option>Yoruba</option><option>Hausa</option><option>Igbo</option></Select></Row><Row label="Timezone"><Select value={user.timezone ?? 'West Africa Time (GMT+1)'} onChange={(e) => setTimezone(e.target.value)} className="max-w-xs" aria-label="Timezone"><option>West Africa Time (GMT+1)</option><option>GMT</option><option>Gulf Standard Time (GMT+4)</option></Select></Row><Row label="Date & time"><Input readOnly value={`${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date())} · 24h`} className="max-w-xs bg-muted" aria-label="Date format" /></Row></div></Card>
 	);
 }
 
@@ -468,12 +469,13 @@ export function ProfilePage() {
 	const user = useAuthStore((s) => s.user)!;
 	const search = useSearch({ from: '/authed/$org/me' });
 	const navigate = useNavigate();
-	const section = search.section;
+	// On a phone, no section is the menu; on a desktop it is the profile itself.
+	const section: SectionKey = search.section ?? 'profile';
 	const [confirmSignOut, setConfirmSignOut] = useState(false);
 	const setSection = (s: ProfileSearch['section']) => navigate({ to: '/$org/me', params: { org: org.slug }, search: { section: s } });
 	const title = profileSections.flatMap((g) => g.items).find(([k]) => k === section)?.[1] ?? 'Profile';
-	const tickets = useDb((s) => s.tickets);
-	const resolved = tickets.filter((t) => t.assigneeId === user.id && t.resolvedAt).length + 36;
+	const isClient = org.memberRole === 'client';
+	const work = useMyWork(org.slug, user.id, { tab: 'assigned' });
 
 	const workspaceCount = useAuthStore((s) => s.availableOrgs.length);
 	const pendingInvites = useAuthStore((s) => s.pendingInvitations);
@@ -486,32 +488,51 @@ export function ProfilePage() {
 		<Card className="p-6"><CardHeader title="Notifications" sub="Delivery preferences live on the Notifications page." /><Link to="/$org/notifications" params={{ org: org.slug }} search={{}} className="mt-4 inline-block"><Button variant="primary"><Bell size={15} aria-hidden /> Open notification preferences</Button></Link></Card>
 	);
 
-	const mobileItems: { key: ProfileSearch['section']; icon: typeof UserIcon; label: string; sub: string }[] = [
-		{ key: 'profile', icon: UserIcon, label: 'Personal details', sub: `+234 ${user.phone ?? '…'} · ${(user.languages ?? ['English']).join(', ')}` },
-		{ key: 'security', icon: Lock, label: 'Security & password', sub: isLiveApi() ? 'Password and signed-in devices' : `Changed ${user.passwordChangedDaysAgo ?? 84} days ago${(user.passwordChangedDaysAgo ?? 84) > 80 ? ' · rotate soon' : ''}` },
-		{ key: 'notifications', icon: Bell, label: 'Notifications', sub: 'Push · SMS for SLA alerts' },
+	const mobileItems: { key: SectionKey; icon: typeof UserIcon; label: string; sub: string }[] = [
+		{ key: 'profile', icon: UserIcon, label: 'Personal details', sub: [user.email, user.phone].filter(Boolean).join(' · ') },
+		{ key: 'security', icon: Lock, label: 'Security & password', sub: 'Password and signed-in devices' },
+		{ key: 'notifications', icon: Bell, label: 'Notifications', sub: 'What you hear about, and how' },
 		{ key: 'invitations', icon: Building2, label: 'Workspaces & invitations', sub: workspacesSub },
-		{ key: 'availability', icon: CalendarDays, label: 'Shifts & leave', sub: user.shift ?? 'Mon–Fri' },
-		{ key: 'shortcuts', icon: Keyboard, label: 'Keyboard shortcuts', sub: '⌘K, J/K, A' },
+		...(isClient ? [] : [{ key: 'availability' as const, icon: CalendarDays, label: 'Availability & time off', sub: user.outOfOffice?.on ? 'Out of office' : user.available === false ? 'Away' : 'Available' }]),
 	];
+	const stats: [number, string][] = [
+		[work.counts.assigned, 'Assigned to me'],
+		[work.counts.mentioned, 'Mentions'],
+		[work.counts.watching, 'Watching'],
+	];
+	const myTickets = work.list.slice(0, 3);
+	const onMenu = !search.section;
 
 	return (
 		<AppShell
 			meta={{ title: 'My account', subtitle: title }}
 			mobileHeader={
 				<MobileHeader className="pb-5">
-					<div className="flex items-center justify-between"><h1 className="text-xl font-semibold">Profile</h1>{section !== 'profile' ? <button type="button" className="text-[13px] text-on-dark-muted" onClick={() => setSection('profile')}>Back</button> : null}</div>
-					<div className="mt-3 flex items-center gap-4"><AvatarEditor user={user} light /><div className="min-w-0"><b className="block truncate text-lg font-semibold">{user.name}</b><span className="block truncate text-[13px] text-on-dark-muted">{user.title ?? user.role} · {user.base?.split(' · ').pop() ?? org.name}</span><div className="mt-1.5 flex gap-1.5"><Pill tone={user.available === false ? 'closed' : 'done'}><span className="size-1.5 rounded-full bg-current" /> {user.available === false ? 'Away' : 'On shift'}</Pill><span className="rounded-full bg-white/15 px-2 py-px text-[11px] font-semibold">{user.twoFactor === false ? '2FA off' : '2FA on'}</span></div></div></div>
-					<div className="mt-4 grid grid-cols-3 gap-2.5">{[[resolved, 'Resolved · Sep'], ['4.8', 'CSAT'], ['84%', 'Utilisation']].map(([v, l]) => <div key={l as string} className="rounded-md bg-white/10 p-3"><b className="tabular block text-[22px]">{v as string}</b><span className="text-xs text-on-dark-muted">{l as string}</span></div>)}</div>
+					<div className="flex items-center justify-between"><h1 className="text-xl font-semibold">Profile</h1>{!onMenu ? <button type="button" className="text-[13px] text-on-dark-muted" onClick={() => setSection(undefined)}>Back</button> : null}</div>
+					<div className="mt-3 flex items-center gap-4"><AvatarEditor user={user} light /><div className="min-w-0"><b className="block truncate text-lg font-semibold">{user.name}</b><span className="block truncate text-[13px] text-on-dark-muted">{[user.title || user.role, org.name].filter(Boolean).join(' · ')}</span><span className="block truncate text-xs text-on-dark-muted">{user.email}</span></div></div>
+					{isClient ? null : <div className="mt-4 grid grid-cols-3 gap-2.5">{stats.map(([v, l]) => <div key={l} className="rounded-md bg-white/10 p-3"><b className="tabular block text-[22px]">{work.loading && !v ? '–' : v}</b><span className="text-xs text-on-dark-muted">{l}</span></div>)}</div>}
 				</MobileHeader>
 			}
 		>
-			{/* Mobile: section list on the profile tab, section body otherwise */}
+			{/* Mobile: the menu of sections, or the section that was opened from it */}
 			<div className="lg:hidden">
-				{section === 'profile' ? (
+				{onMenu ? (
 					<div className="space-y-4">
-						<div><h2 className="mb-2 text-[11px] font-semibold tracking-wider text-t2 uppercase">Availability</h2><div className="divide-y divide-border rounded-md bg-white shadow-card"><div className="flex items-center gap-3 p-4"><span className="grid size-11 place-items-center rounded-[10px] bg-success-bg text-success-fg"><CheckCircle2 size={20} /></span><div className="min-w-0 flex-1"><b className="block">Status</b><span className="text-[13px] text-t2">{user.available === false ? 'Away' : `Available for dispatch · until ${user.availableUntil ?? '17:00'}`}</span></div><Switch on={user.available !== false} onChange={(v) => { useAuthStore.getState().updateUser({ available: v }); useDb.getState().updateMember(user.id, { presence: v ? 'Active' : 'Away' }); }} label="Available" /></div><div className="flex items-center gap-3 p-4"><span className="grid size-11 place-items-center rounded-[10px] bg-info-bg text-info-fg"><MapPin size={20} /></span><div className="min-w-0 flex-1"><b className="block">Share live location</b><span className="text-[13px] text-t2">Only while on a visit</span></div><Switch on={!!user.shareLocation} onChange={(v) => useAuthStore.getState().updateUser({ shareLocation: v })} label="Share live location" /></div></div></div>
-						<div><h2 className="mb-2 text-[11px] font-semibold tracking-wider text-t2 uppercase">Account</h2><div className="divide-y divide-border rounded-md bg-white shadow-card">{mobileItems.map((it) => <button key={it.key} type="button" onClick={() => setSection(it.key)} className="flex w-full items-center gap-3 p-4 text-left"><span className="grid size-11 place-items-center rounded-[10px] bg-muted text-t2"><it.icon size={20} /></span><div className="min-w-0 flex-1"><b className="block">{it.label}</b><span className="block truncate text-[13px] text-t2">{it.sub}</span></div><ChevronRight size={18} className="text-t3" /></button>)}</div></div>
+						{isClient ? null : (
+							<div>
+								<div className="mb-2 flex items-center justify-between"><h2 className="text-[11px] font-semibold tracking-wider text-t2 uppercase">My tickets</h2>{work.counts.assigned ? <Link to="/$org/inbox" params={{ org: org.slug }} search={{ tab: 'assigned' }} className="text-[13px] font-medium text-brand-600">See all</Link> : null}</div>
+								<div className="divide-y divide-border rounded-md bg-white shadow-card">
+									{myTickets.length === 0 ? <p className="p-4 text-[13px] text-t2">{work.loading ? 'Loading your tickets…' : 'No tickets assigned to you.'}</p> : myTickets.map((t) => (
+										<Link key={t.key} to="/$org/tickets/$key" params={{ org: org.slug, key: t.key }} search={{}} className="flex items-center gap-3 p-4">
+											<div className="min-w-0 flex-1"><b className="block truncate text-[15px]">{t.title}</b><span className="font-mono text-xs text-t2">{t.key}</span></div>
+											<PriorityPill priority={t.priority} />
+										</Link>
+									))}
+								</div>
+							</div>
+						)}
+						{isClient ? null : <div><h2 className="mb-2 text-[11px] font-semibold tracking-wider text-t2 uppercase">Availability</h2><div className="rounded-md bg-white shadow-card"><div className="flex items-center gap-3 p-4"><span className="grid size-11 place-items-center rounded-[10px] bg-success-bg text-success-fg"><CheckCircle2 size={20} /></span><div className="min-w-0 flex-1"><b className="block">Status</b><span className="text-[13px] text-t2">{user.available === false ? 'Away' : 'Available'}</span></div><Switch on={user.available !== false} onChange={(v) => { useAuthStore.getState().updateUser({ available: v }); useDb.getState().updateMember(user.id, { presence: v ? 'Active' : 'Away' }); }} label="Available" /></div></div></div>}
+						<div><h2 className="mb-2 text-[11px] font-semibold tracking-wider text-t2 uppercase">Account</h2><div className="divide-y divide-border rounded-md bg-white shadow-card">{mobileItems.map((it) => <button key={it.key} type="button" onClick={() => setSection(it.key)} className="flex w-full items-center gap-3 p-4 text-left"><span className="grid size-11 place-items-center rounded-[10px] bg-muted text-t2"><it.icon size={20} /></span><div className="min-w-0 flex-1"><b className="block">{it.label}</b>{it.sub ? <span className="block truncate text-[13px] text-t2">{it.sub}</span> : null}</div><ChevronRight size={18} className="text-t3" /></button>)}</div></div>
 						<div><h2 className="mb-2 text-[11px] font-semibold tracking-wider text-t2 uppercase">App</h2><div className="rounded-md bg-white shadow-card"><button type="button" onClick={() => setConfirmSignOut(true)} className="flex w-full items-center gap-3 p-4 text-left text-danger-fg"><span className="grid size-11 place-items-center rounded-[10px] bg-danger-bg"><Shield size={20} /></span><b>Sign out</b></button></div></div>
 					</div>
 				) : body}

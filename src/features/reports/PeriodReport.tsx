@@ -92,9 +92,9 @@ export function PeriodReport({
 		{ label: 'Tickets created', value: String(t.created), ...delta(t.created, p.created) },
 		{ label: 'Completed', value: String(t.completed), ...delta(t.completed, p.completed) },
 		{ label: 'Completion rate', value: t.completion_rate_pct === null || t.completion_rate_pct === undefined ? '—' : `${t.completion_rate_pct}%`, sub: 'completed ÷ created', tone: 'muted' as const },
-		{ label: 'Open at period end', value: String(t.open_at_end), sub: `${t.overdue_open} overdue now`, tone: t.overdue_open ? ('bad' as const) : ('muted' as const) },
+		{ label: 'Open at period end', value: String(t.open_at_end), ...delta(t.open_at_end, p.open_at_end, '', true) },
 		{ label: 'Median resolution', value: t.median_resolution_hours === null ? '—' : `${t.median_resolution_hours}h`, ...delta(t.median_resolution_hours, p.median_resolution_hours, 'h', true) },
-		{ label: 'SLA met', value: t.sla_met_pct === null ? '—' : `${t.sla_met_pct}%`, sub: `${t.client_raised} raised by clients`, tone: 'muted' as const },
+		{ label: 'Raised by clients', value: String(t.client_raised), ...delta(t.client_raised, p.client_raised) },
 	];
 	const series = useMemo(() => report.series.map((s) => ({ ...s, label: bucketLabel(s.bucket, report.bucket) })), [report.series, report.bucket]);
 
@@ -159,7 +159,7 @@ export function PeriodReport({
 
 			{report.project ? null : (
 				<Card className="mt-4 overflow-x-auto p-5">
-					<CardHeader title="Project report" sub="Per project in the period · open and overdue are as of now" />
+					<CardHeader title="Project report" sub="Per project in the period · open is as of now" />
 					<table className="mt-3 w-full min-w-[560px] text-[13px]">
 						<thead>
 							<tr className="text-left text-[11px] font-semibold tracking-wider text-t2 uppercase">
@@ -167,13 +167,12 @@ export function PeriodReport({
 								<th className="py-2 text-right">Created</th>
 								<th className="py-2 text-right">Completed</th>
 								<th className="py-2 text-right">Open now</th>
-								<th className="py-2 text-right">Overdue</th>
 							</tr>
 						</thead>
 						<tbody>
 							{report.projects.length === 0 ? (
 								<tr>
-									<td colSpan={5} className="py-3 text-t3">No projects to report on.</td>
+									<td colSpan={4} className="py-3 text-t3">No projects to report on.</td>
 								</tr>
 							) : null}
 							{report.projects.map((p) => (
@@ -186,8 +185,7 @@ export function PeriodReport({
 									<td className="tabular py-2 text-right">{p.created}</td>
 									<td className="tabular py-2 text-right">{p.completed}</td>
 									<td className="tabular py-2 text-right">{p.open_now}</td>
-									<td className={cn('tabular py-2 text-right', p.overdue > 0 && 'font-semibold text-danger-fg')}>{p.overdue}</td>
-								</tr>
+									</tr>
 							))}
 						</tbody>
 					</table>

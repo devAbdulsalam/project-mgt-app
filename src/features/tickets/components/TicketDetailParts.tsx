@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Check, Circle, CheckCircle2, Plus, X, Paperclip, Send, Lock, MessageSquare, Mail, ChevronDown, Timer, Link2, Hash } from 'lucide-react';
+import { Check, Circle, CheckCircle2, Plus, X, Paperclip, Send, Lock, MessageSquare, Mail, ChevronDown, Link2, Hash } from 'lucide-react';
 import { Avatar, Button, LabelChip, Menu, ProgressBar, SectionLabel, StatusPill, Textarea, TypeDot, PriorityPill, Input } from '@/shared/ui';
 import { priorityLabel } from '@/shared/ui/meta';
 import { typeMeta } from '@/shared/ui/meta';
 import { cn } from '@/shared/lib/cn';
-import { formatDateTime, formatMinutes, fromDateInputValue, relativeTime, toDateInputValue } from '@/shared/lib/time';
+import { formatDateTime, formatMinutes, relativeTime } from '@/shared/lib/time';
 import { clientById, epicById, memberById, team, useDb } from '@/mocks/db';
 import { allPriorities, transitions as workflow } from '@/mocks/seed';
 import { toast } from '@/shared/lib/toast-store';
@@ -18,7 +18,6 @@ import { isLiveApi } from '@/shared/lib/live-api';
 import { useQueryClient } from '@tanstack/react-query';
 import { ticketKeys } from '../api/queryKeys';
 import { useAuthStore } from '@/shared/lib/auth-store';
-import { SlaCountdown } from './TicketBits';
 import { FileTile, LinkCollector, LinkTile, TicketRefChip } from './AttachmentBits';
 import { referencedKeys } from './attachments';
 import { TicketPicker } from './TicketPicker';
@@ -64,7 +63,7 @@ export function DescriptionBlock({ ticket }: { ticket: Ticket }) {
 		<section>
 			<SectionLabel
 				action={
-					!editing && !ticket.clientView ? (
+					!editing && !ticket.readOnly ? (
 						<button
 							type="button"
 							className="text-xs text-brand-600 hover:underline"
@@ -114,7 +113,7 @@ export function LabelsEditor({ ticket, compact }: { ticket: Ticket; compact?: bo
 	const actions = useTicketActions();
 	const [adding, setAdding] = useState(false);
 	const [value, setValue] = useState('');
-	if (ticket.clientView) {
+	if (ticket.readOnly) {
 		return ticket.labels.length ? (
 			<div className="flex flex-wrap items-center gap-1.5">
 				{ticket.labels.map((l) => (
@@ -701,7 +700,7 @@ export function AttachmentList({ ticket }: { ticket: Ticket }) {
 	// Uploading is only wired to the API; against the mock store the list stays
 	// read-only rather than pretending a file was stored. Clients add files and
 	// links through their replies, not the ticket's own list.
-	const canUpload = isLiveApi() && !ticket.clientView;
+	const canUpload = isLiveApi() && !ticket.readOnly;
 	const links = ticket.webLinks ?? [];
 	const commentFiles = ticket.comments.flatMap((c) => c.attachments ?? []);
 
@@ -793,7 +792,7 @@ export function AssigneeMenu({ ticket, children }: { ticket: Ticket; children: (
 export function PriorityMenu({ ticket }: { ticket: Ticket }) {
 	const actions = useTicketActions();
 	// Clients see the priority; the team (a lead or an admin) sets it.
-	if (ticket.clientView) return <PriorityPill priority={ticket.priority} long />;
+	if (ticket.readOnly) return <PriorityPill priority={ticket.priority} long />;
 	return (
 		<Menu
 			width="w-44"
@@ -817,7 +816,11 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 	const portal = Boolean(ticket.clientView);
 
 	const rows: ReactNode[] = [
-		portal ? null : <Prop key="assignee" label="Assignee">
+		portal ? (
+			<Prop key="assignee" label="Handled by">
+				<span className="text-t2">{ticket.assigneeName ?? 'Our support team'}</span>
+			</Prop>
+		) : <Prop key="assignee" label="Assignee">
 			<AssigneeMenu ticket={ticket}>
 				{({ toggle, buttonProps }) => (
 					<button type="button" onClick={toggle} className="inline-flex items-center gap-2 rounded-sm hover:underline" {...buttonProps}>
@@ -842,6 +845,22 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 		<Prop key="priority" label="Priority">
 			<PriorityMenu ticket={ticket} />
 		</Prop>,
+		portal || ticket.canShare === undefined ? null : (
+			<Prop key="client-visible" label="Client">
+				{ticket.canShare ? (
+					<label className="inline-flex cursor-pointer items-center gap-2">
+						<input
+							type="checkbox"
+							checked={Boolean(ticket.clientVisible)}
+							onChange={(e) => void actions.patchFields(ticket, { client_visible: e.target.checked })}
+						/>
+						<span>{ticket.clientVisible ? 'Visible to client' : 'Internal only'}</span>
+					</label>
+				) : (
+					<span className="text-t2">{ticket.clientVisible ? 'Visible to client' : 'Internal only'}</span>
+				)}
+			</Prop>
+		),
 		<Prop key="type" label="Type">
 			<span className="inline-flex items-center gap-2">
 				<TypeDot type={ticket.type} /> {typeMeta[ticket.type].label}
@@ -852,7 +871,6 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 				<Link to="/$org/customers" params={{ org: orgSlug }} className="text-brand-600 hover:underline">
 					{client.name}
 				</Link>
-				<span className="ms-1.5 rounded-full bg-success-bg px-1.5 text-[10px] font-semibold text-success-fg">{client.tier.split(' ')[0]}</span>
 			</Prop>
 		) : (
 			<Prop key="project" label="Project">
@@ -868,27 +886,6 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 				</Link>
 			</Prop>
 		) : null,
-		ticket.sla ? (
-			<Prop key="sla" label="SLA">
-				<span className="inline-flex items-center gap-1.5">
-					<Timer size={13} className="text-t2" aria-hidden />
-					<SlaCountdown ticket={ticket} now={now} /> <span className="text-xs text-t3">{ticket.sla.policy} · {ticket.sla.resolveTargetLabel} target</span>
-				</span>
-			</Prop>
-		) : null,
-		portal ? (
-			<Prop key="due" label="Due">
-				{ticket.dueAt ? formatDateTime(ticket.dueAt) : <span className="text-t3">Not set</span>}
-			</Prop>
-		) : <Prop key="due" label="Due">
-			<input
-				type="date"
-				value={toDateInputValue(ticket.dueAt)}
-				onChange={(e) => void actions.patchFields(ticket, { due_at: e.target.value ? new Date(fromDateInputValue(e.target.value)!).toISOString() : null })}
-				className="h-7 rounded-sm border border-transparent bg-transparent px-1 text-[13px] hover:border-border-strong"
-				aria-label="Due date"
-			/>
-		</Prop>,
 		!portal && (ticket.sprint || project?.kind === 'software') ? (
 			<Prop key="sprint" label="Sprint">
 				{ticket.sprint ?? <span className="text-t3">None</span>}
@@ -928,11 +925,6 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 				{ticket.impact}
 			</Prop>
 		) : null,
-		ticket.site ? (
-			<Prop key="site" label="Site">
-				{ticket.site}
-			</Prop>
-		) : null,
 		epic ? (
 			<Prop key="epic" label="Epic">
 				<span className="inline-flex items-center gap-2">
@@ -964,7 +956,7 @@ export function PropertyList({ ticket, now, orgSlug, limit }: { ticket: Ticket; 
 
 export function StatusMenu({ ticket, dark }: { ticket: Ticket; dark?: boolean }) {
 	const actions = useTicketActions();
-	if (ticket.clientView) {
+	if (ticket.readOnly) {
 		return (
 			<span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-info-bg px-3 text-[13px] font-semibold text-info-fg">
 				<span className="size-1.5 rounded-full bg-current" aria-hidden /> {ticket.status}

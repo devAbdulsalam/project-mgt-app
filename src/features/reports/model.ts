@@ -40,7 +40,6 @@ export interface ServiceReport {
 	heatMax?: number;
 	utilisation: { id: string; name: string; billable: number; travel: number; idle: number; note?: string }[];
 	categories: { name: string; count: number; avg: string }[];
-	csat: { client: string; score: number; count: number }[];
 	insight: string;
 	/** Live only: the window the figures cover. */
 	window?: { start: number; end: number };
@@ -63,8 +62,6 @@ export function serviceReport(range: ReportsSearch['range'], scale = 1): Service
 			{ label: 'Tickets resolved', value: Math.round(1148 * f * scale).toLocaleString(), sub: '+6% vs prev', tone: 'good' },
 			{ label: 'Median first response', value: range === '30d' ? '22 min' : '25 min', sub: '−9 min', tone: 'good' },
 			{ label: 'Median resolution', value: range === '30d' ? '5h 40m' : '6h 10m', sub: '+35 min', tone: 'bad' },
-			{ label: 'SLA met', value: range === '30d' ? '91.6%' : '90.4%', sub: 'Target 92%', tone: 'muted' },
-			{ label: 'CSAT', value: '4.6', sub: `${Math.round(512 * f)} responses · 44%`, tone: 'muted' },
 			{ label: 'Billable hours', value: `${Math.round(1212 * f).toLocaleString()}h`, sub: '₦4.8M overage', tone: 'muted' },
 		],
 		resolution,
@@ -78,9 +75,6 @@ export function serviceReport(range: ReportsSearch['range'], scale = 1): Service
 		],
 		categories: [
 			{ name: 'Network · ISP / connectivity', count: Math.round(214 * f), avg: '3h 10m' }, { name: 'Power · UPS / generator changeover', count: Math.round(168 * f), avg: '2h 45m' }, { name: 'Microsoft 365 · mail / licences', count: Math.round(141 * f), avg: '5h 20m' }, { name: 'Endpoint · laptops / printers', count: Math.round(133 * f), avg: '1d 2h' }, { name: 'Software · custom apps (L2)', count: Math.round(97 * f), avg: '2d 4h' }, { name: 'Security · malware / phishing', count: Math.round(41 * f), avg: '6h 05m' }, { name: 'POS / payments', count: Math.round(38 * f), avg: '2h 30m' },
-		],
-		csat: [
-			{ client: 'Lekki Fintech Ltd', score: 4.8, count: 22 }, { client: 'Port Harcourt Logistics', score: 4.7, count: 14 }, { client: 'Surulere MFB', score: 4.7, count: 9 }, { client: 'Abuja Health Cooperative', score: 4.3, count: 18 }, { client: 'Ibadan University Press', score: 4.2, count: 7 }, { client: 'Kano Textiles Plc', score: 3.4, count: 11 },
 		],
 		insight: 'Peak 09:00–11:00 Mon–Wed. Consider a second helpdesk agent 08:30–12:00.',
 	};

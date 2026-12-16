@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { Building2, Search, User, Users, Check, Flag, LayoutGrid, Inbox, Ticket as TicketIcon, Folder, Columns3, Bell, Settings, Plus, Bookmark, ArrowRight, Zap } from 'lucide-react';
+import { Building2, Search, User, Users, Check, Flag, LayoutGrid, Inbox, Ticket as TicketIcon, Folder, Columns3, Bell, Settings, Plus, Bookmark, ArrowRight } from 'lucide-react';
 import { Kbd, StatusPill, TypeDot } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore } from '@/shared/lib/auth-store';
@@ -124,9 +124,8 @@ function PaletteDialog() {
 				{ id: 'assign-to', section: sec, icon: <Users size={16} />, label: 'Assign to…', hint: 'choose a person', keys: ['⇧A'], run: () => { setAssignMode(true); setQ(''); } },
 				...transitions[ctx.status].map((s) => ({ id: `move-${s}`, section: sec, icon: <Check size={16} />, label: `Move to ${s}`, hint: `from ${ctx.status}`, run: go(() => { void actions.transition(ctx, s).then((ok) => ok && toast(`${ctx.key} moved to ${s}`, { tone: 'success' })); }) })),
 				...allPriorities.filter((p) => p !== ctx.priority).map((p) => ({ id: `prio-${p}`, section: sec, icon: <Flag size={16} />, label: `Set priority ${p} · ${priorityLabel[p]}`, run: go(() => { void actions.setPriority(ctx, p); toast(`${ctx.key} set to ${p}`, { tone: 'success' }); }) })),
-				{ id: 'auto', section: sec, icon: <Zap size={16} />, label: <span>Run automation: <b>Auto-assign by asset</b></span>, run: go(() => { const eng = members.find((m) => m.role === 'Field engineer' && m.active); if (eng) { void actions.assign(ctx, eng.id); toast(`Automation assigned ${ctx.key} to ${eng.name}`, { tone: 'success' }); } }) },
-			].filter((a) => !live || a.id !== 'auto'); // automations are a mock-only concept: the API has none to run
-			out.push(...acts.filter((a) => fuzzy(typeof a.label === 'string' ? a.label : a.id.replace(/-/g, ' ') + ' assign move set priority automation')));
+			];
+			out.push(...acts.filter((a) => fuzzy(typeof a.label === 'string' ? a.label : a.id.replace(/-/g, ' ') + ' assign move set priority')));
 		}
 
 		if (!commandMode || query) {

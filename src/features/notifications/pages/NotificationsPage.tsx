@@ -23,7 +23,7 @@ function matches(n: Notification, f: Filter, now: number) {
 		case 'unread': return !n.read;
 		case 'mentions': return n.kind === 'mention';
 		case 'assigned': return n.kind === 'assigned';
-		case 'sla': return n.kind === 'sla' || n.kind === 'status' || n.kind === 'automation';
+		case 'alerts': return n.kind === 'sla' || n.kind === 'status' || n.kind === 'automation';
 	}
 }
 
@@ -38,7 +38,6 @@ function groupLabel(at: number, now: number) {
 const prefRows: { key: keyof NotificationPrefs; label: string; sub: string }[] = [
 	{ key: 'mentions', label: 'Mentions', sub: 'In-app · Email · Push' },
 	{ key: 'assignments', label: 'Assignments', sub: 'In-app · Push' },
-	{ key: 'sla', label: 'SLA & alerts', sub: 'In-app · Email · Push · SMS' },
 	{ key: 'statusChanges', label: 'Status changes on watched', sub: 'In-app' },
 	{ key: 'automationDigest', label: 'Automation digests', sub: 'Daily email' },
 	{ key: 'sprintEvents', label: 'Sprint events', sub: 'In-app' },
@@ -71,7 +70,7 @@ export function NotificationsPage() {
 	const prefs = live ? { ...mockPrefs, ...livePrefs.topics } : mockPrefs;
 	const setPrefs = (patch: Partial<NotificationPrefs>) => {
 		if (!live) return setMockPrefs(patch);
-		const server: PrefTopic[] = ['mentions', 'assignments', 'sla', 'statusChanges', 'automationDigest'];
+		const server: PrefTopic[] = ['mentions', 'assignments', 'statusChanges', 'automationDigest'];
 		const local: Partial<NotificationPrefs> = {};
 		for (const [key, value] of Object.entries(patch) as [keyof NotificationPrefs, boolean][]) {
 			if (server.includes(key as PrefTopic)) livePrefs.set(key as PrefTopic, value);
@@ -93,14 +92,14 @@ export function NotificationsPage() {
 		unread,
 		mentions: notifications.filter((n) => n.kind === 'mention').length,
 		assigned: notifications.filter((n) => n.kind === 'assigned').length,
-		sla: notifications.filter((n) => n.kind === 'sla' || n.kind === 'status' || n.kind === 'automation').length,
+		alerts: notifications.filter((n) => n.kind === 'sla' || n.kind === 'status' || n.kind === 'automation').length,
 	};
 	const tabs = [
 		{ key: 'all' as const, label: 'All', count: counts.all },
 		{ key: 'unread' as const, label: 'Unread', count: counts.unread },
 		{ key: 'mentions' as const, label: 'Mentions', count: counts.mentions },
 		{ key: 'assigned' as const, label: 'Assigned to me', count: counts.assigned },
-		{ key: 'sla' as const, label: 'SLA & alerts', count: counts.sla },
+		{ key: 'alerts' as const, label: 'Alerts', count: counts.alerts },
 	];
 
 	const enablePush = async () => {
@@ -116,7 +115,7 @@ export function NotificationsPage() {
 			mobileHeader={
 				<MobileHeader>
 					<div className="flex items-center justify-between"><h1 className="text-xl font-semibold">Inbox</h1><button type="button" onClick={() => markAllRead()} className="text-[13px] text-on-dark-muted">Mark all read</button></div>
-					<DarkChips items={tabs.map((t) => ({ ...t, label: t.key === 'assigned' ? 'Assigned' : t.key === 'sla' ? 'SLA' : t.label }))} value={filter} onChange={setFilter} className="mt-3" />
+					<DarkChips items={tabs.map((t) => ({ ...t, label: t.key === 'assigned' ? 'Assigned' : t.label }))} value={filter} onChange={setFilter} className="mt-3" />
 				</MobileHeader>
 			}
 		>
@@ -150,14 +149,14 @@ export function NotificationsPage() {
 					</Card>
 					<Card className="p-5">
 						<div className="flex items-center gap-2 text-sm font-semibold"><Bell size={16} className="text-brand-700" aria-hidden /> Browser push</div>
-						<p className="mt-1.5 text-[13px] text-t2">Get SLA alerts and mentions even when this tab is in the background.</p>
+						<p className="mt-1.5 text-[13px] text-t2">Get alerts and mentions even when this tab is in the background.</p>
 						{prefs.push ? <p className="mt-3 text-[13px] text-success-fg">Push is enabled on this browser.</p> : <Button variant="primary" className="mt-3" onClick={enablePush}>Enable push</Button>}
 					</Card>
 					{/* Quiet hours and sprint events have no server counterpart yet, so live there is nothing to save them to. */}
 					{live ? null : (
 					<Card className="p-5">
 							<div className="flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-semibold"><Sun size={16} className="text-warning" aria-hidden /> Quiet hours</div><Toggle on={prefs.quietHours} onChange={(v) => setPrefs({ quietHours: v })} label="Quiet hours" /></div>
-							<p className="mt-1.5 text-[13px] text-t2">22:00 – 07:00 West Africa Time · SLA alerts still delivered</p>
+							<p className="mt-1.5 text-[13px] text-t2">22:00 – 07:00 West Africa Time</p>
 						</Card>
 					)}
 				</div>

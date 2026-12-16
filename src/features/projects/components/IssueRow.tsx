@@ -2,15 +2,13 @@ import type { DragEvent, ReactNode } from 'react';
 import { GripVertical } from 'lucide-react';
 import { Avatar, PriorityPill, StatusPill, TypeDot } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
-import { dueLabel } from '@/shared/lib/time';
 import { memberById } from '@/mocks/db';
 import { statusCategory } from '@/mocks/seed';
 import type { Ticket } from '@/mocks/types';
 
-/** Compact issue line used by the workload and calendar views. Optionally draggable (HTML5 DnD). */
+/** Compact issue line used by the workload view. Optionally draggable (HTML5 DnD). */
 export function IssueRow({
 	t,
-	now,
 	onOpen,
 	trailing,
 	draggable,
@@ -21,7 +19,6 @@ export function IssueRow({
 	className,
 }: {
 	t: Ticket;
-	now: number;
 	onOpen: () => void;
 	trailing?: ReactNode;
 	draggable?: boolean;
@@ -33,7 +30,6 @@ export function IssueRow({
 }) {
 	const m = memberById(t.assigneeId);
 	const done = statusCategory[t.status] === 'done';
-	const due = t.dueAt && !done ? dueLabel(t.dueAt, now) : undefined;
 	return (
 		<div
 			className={cn('group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted', dragging && 'opacity-40', draggable && 'cursor-grab active:cursor-grabbing', className)}
@@ -49,7 +45,6 @@ export function IssueRow({
 			</button>
 			{showStatus ? <StatusPill status={t.status} className="hidden sm:inline-flex" /> : null}
 			<PriorityPill priority={t.priority} />
-			{due ? <span className={cn('hidden w-[74px] shrink-0 text-right text-xs sm:block', due.tone === 'muted' ? 'text-t2' : 'font-semibold text-high-fg')}>{due.label}</span> : null}
 			{m ? <Avatar name={m.name} tint={m.tint} src={m.avatarUrl} size="sm" /> : <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] text-t3" title="Unassigned">?</span>}
 			{trailing}
 		</div>

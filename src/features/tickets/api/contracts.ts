@@ -194,7 +194,17 @@ export interface TicketDto {
 	attachments?: TicketAttachmentDto[];
 	web_links?: WebLinkDto[];
 
-	meta?: { transitions: { to: WireStatus; name: string }[]; client_view?: boolean };
+	/** Shared with the project's clients (their own tickets always are). */
+	client_visible?: boolean;
+
+	meta?: {
+		transitions: { to: WireStatus; name: string }[];
+		client_view?: boolean;
+		/** Whether the caller may change this ticket (not just comment). */
+		can_edit?: boolean;
+		/** Whether the caller may share it with clients (admins). */
+		can_share?: boolean;
+	};
 }
 
 /** Keyset pagination: pass `next_cursor` back as `cursor`. */

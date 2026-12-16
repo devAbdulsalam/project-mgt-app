@@ -11,7 +11,7 @@ import { epics as mockEpics, useDb } from '@/mocks/db';
 import { statusCategory } from '@/mocks/seed';
 import { isLiveApi } from '@/shared/lib/live-api';
 import { useNow } from '@/shared/lib/time';
-import type { Project, Status, TicketType } from '@/mocks/types';
+import type { Project } from '@/mocks/types';
 import { statusToLabel } from '@/features/tickets/api/mapper';
 import type { WireStatus } from '@/features/tickets/api/contracts';
 
@@ -36,15 +36,6 @@ export interface OverviewSprint {
 	startLabel: string;
 }
 
-export interface OverviewDue {
-	key: string;
-	title: string;
-	type: TicketType;
-	status: Status;
-	assigneeId?: string;
-	dueAt: number;
-}
-
 export interface OverviewActivity {
 	id: string;
 	actorName: string;
@@ -61,10 +52,6 @@ export interface ProjectOverview {
 	resolved7d: number;
 	cycleDays: number;
 	cycleDelta: string;
-	overdueCount: number;
-	overdueDelta: string;
-	dueSoon: OverviewDue[];
-	dueThisWeekCount: number;
 	distribution: { label: string; count: number; color: string }[];
 	epics: OverviewEpic[];
 	sprint?: OverviewSprint;
@@ -79,8 +66,8 @@ export interface ProjectOverview {
 interface OverviewDto {
 	stats: {
 		open: number;
-		overdue: number;
-		due_this_week: number;
+		overdue?: number;
+		due_this_week?: number;
 		resolved_7d: number;
 		open_prev_7d: number;
 		cycle_days: number | null;
@@ -98,7 +85,6 @@ interface OverviewDto {
 		points_done: number;
 		burndown: { day: string; remaining_points: number }[];
 	} | null;
-	due_soon: { key: string; title: string; type: TicketType; status: WireStatus; assignee_id: string | null; due_at: string }[];
 	activity: { id: string; actor_id: string | null; actor_name: string | null; text: string; system: boolean; ticket_key: string; created_at: string }[];
 	team: { user_id: string; open_count: number }[];
 }
@@ -139,17 +125,6 @@ function fromDto(dto: OverviewDto, now: number, memberIds: string[]): Omit<Proje
 		cycleDelta: stats.cycle_days != null && stats.cycle_days_prev != null
 			? signed(Math.round((stats.cycle_days - stats.cycle_days_prev) * 10) / 10, 'd', 'vs prior 2 weeks')
 			: '',
-		overdueCount: stats.overdue,
-		overdueDelta: '',
-		dueSoon: dto.due_soon.map((t) => ({
-			key: t.key,
-			title: t.title,
-			type: t.type,
-			status: statusToLabel(t.status),
-			assigneeId: t.assignee_id ?? undefined,
-			dueAt: Date.parse(t.due_at),
-		})),
-		dueThisWeekCount: stats.due_this_week,
 		distribution: dto.statuses
 			.filter((s) => s.status !== 'resolved' && s.status !== 'closed')
 			.map((s) => ({ label: statusToLabel(s.status), count: s.count, color: STATUS_COLOR[s.status] ?? '#8a97a0' })),
@@ -206,10 +181,8 @@ export function useProjectOverview(orgSlug: string, project: Project): ProjectOv
 		if (live) return undefined;
 		const tickets = allTickets.filter((t) => t.projectKey === project.key);
 		const open = tickets.filter((t) => statusCategory[t.status] !== 'done');
-		const overdue = open.filter((t) => t.dueAt && t.dueAt < now);
 		// Seeded projects carry an aggregate count standing in for a larger dataset.
 		const seeded = project.key === 'KS' ? 15 : project.key === 'PB' ? 8 : project.key === 'MOB' ? 3 : project.key === 'NET' ? 2 : 0;
-		const dueSoon = open.filter((t) => t.dueAt && t.dueAt < now + 7 * DAY).sort((a, b) => a.dueAt! - b.dueAt!);
 		const activity = [
 			...tickets.flatMap((t) => t.activity.map((a) => ({ id: `${t.key}-${a.id}`, actorName: a.actorName, text: `${a.text} on`, ticketKey: t.key, at: a.at }))).filter((a) => a.at > now - 6 * 3600_000),
 			...project.activity,
@@ -221,10 +194,6 @@ export function useProjectOverview(orgSlug: string, project: Project): ProjectOv
 			resolved7d: tickets.filter((t) => t.resolvedAt && t.resolvedAt > now - 7 * DAY).length,
 			cycleDays: project.stats.cycleDays,
 			cycleDelta: project.stats.cycleDelta,
-			overdueCount: project.stats.overdue + overdue.length - (project.key === 'MOB' ? 1 : 0),
-			overdueDelta: project.stats.overdueDelta,
-			dueSoon: dueSoon.map((t) => ({ key: t.key, title: t.title, type: t.type, status: t.status, assigneeId: t.assigneeId, dueAt: t.dueAt! })),
-			dueThisWeekCount: dueSoon.length,
 			distribution: project.statusDistribution ?? [],
 			epics: mockEpics.filter((e) => e.projectKey === project.key),
 			sprint: s ? { ...s, startLabel: '3 Sep' } : undefined,
@@ -239,7 +208,7 @@ export function useProjectOverview(orgSlug: string, project: Project): ProjectOv
 
 	return {
 		loading: live ? query.isPending : false,
-		openCount: 0, openDelta: '', resolved7d: 0, cycleDays: 0, cycleDelta: '', overdueCount: 0, overdueDelta: '',
-		dueSoon: [], dueThisWeekCount: 0, distribution: [], epics: [], activity: [], openByMember: {}, memberIds: project.memberIds,
+		openCount: 0, openDelta: '', resolved7d: 0, cycleDays: 0, cycleDelta: '',
+		distribution: [], epics: [], activity: [], openByMember: {}, memberIds: project.memberIds,
 	};
 }

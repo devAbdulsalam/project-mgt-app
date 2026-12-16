@@ -69,7 +69,7 @@ export function GeneralSection({ project }: { project: Project }) {
 						</Select>
 					</Row>
 				) : null}
-				<Row label="Colour" sub="Used for the project avatar and calendar bands">
+				<Row label="Colour" sub="Used for the project avatar">
 					<div className="flex flex-wrap items-center gap-2">
 						{swatches.map((c) => (
 							<button key={c} type="button" onClick={() => setInfo({ ...info, color: c })} aria-label={`Colour ${c}`} aria-pressed={info.color === c} className={cn('size-7 rounded-full ring-2 ring-offset-2 transition-transform hover:scale-110', info.color === c ? 'ring-brand-900' : 'ring-transparent')} style={{ background: c }} />
@@ -79,7 +79,7 @@ export function GeneralSection({ project }: { project: Project }) {
 				</Row>
 			</SectionCard>
 
-			<SectionCard title="Defaults & capacity" sub="Applied to new issues and used by the Workload and Calendar views.">
+			<SectionCard title="Defaults & capacity" sub="Applied to new issues and used by the Workload view.">
 				<Row label="Default assignee" sub="When an issue is created without one">
 					<Select value={draft.defaultAssignee} onChange={(e) => patch({ defaultAssignee: e.target.value as typeof draft.defaultAssignee })} className="sm:w-[260px]">
 						<option value="unassigned">Leave unassigned</option>
@@ -147,7 +147,7 @@ export function DangerSection({ project, orgSlug }: { project: Project; orgSlug:
 			</Row>
 
 			<Dialog open={confirm} onClose={() => setConfirm(false)} title="Delete this project?" width="max-w-[480px]" footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" disabled={typed.trim().toUpperCase() !== project.key} onClick={() => void remove()}>Delete {project.key}</Button></>}>
-				<div className="flex items-start gap-3 rounded-md bg-danger-bg p-3 text-[13px] text-danger-fg"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> This cannot be undone. Client-facing links to {project.key} issues will stop working and SLA history will be lost.</div>
+				<div className="flex items-start gap-3 rounded-md bg-danger-bg p-3 text-[13px] text-danger-fg"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> This cannot be undone. Client-facing links to {project.key} issues will stop working and their history will be lost.</div>
 				<label className="mt-4 block text-[13px]">Type <b className="font-mono">{project.key}</b> to confirm<Input value={typed} onChange={(e) => setTyped(e.target.value)} className="mt-1.5 font-mono" autoFocus /></label>
 			</Dialog>
 		</SectionCard>

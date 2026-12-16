@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-export const profileSearchSchema = z.object({ section: z.enum(['profile', 'notifications', 'security', 'language', 'availability', 'shortcuts', 'invitations']).default('profile') });
+export const profileSearchSchema = z.object({ section: z.enum(['profile', 'notifications', 'security', 'language', 'availability', 'shortcuts', 'invitations']).optional().catch(undefined) });
+/** No section means the profile itself; on a phone it is the menu of sections instead. */
 export type ProfileSearch = z.infer<typeof profileSearchSchema>;
-export type ProfileSection = ProfileSearch['section'];
+export type ProfileSection = NonNullable<ProfileSearch['section']>;
 
 export const profileSections: readonly { group: string; items: readonly (readonly [ProfileSection, string])[] }[] = [
 	{ group: 'My account', items: [['profile', 'Profile'], ['notifications', 'Notifications'], ['security', 'Security & password'], ['language', 'Language & region']] },

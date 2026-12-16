@@ -11,7 +11,6 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useDb } from '@/mocks/db';
 import { useAuthStore } from '@/shared/lib/auth-store';
-import { useNow } from '@/shared/lib/time';
 import { isLiveApi } from '@/shared/lib/live-api';
 import type { Ticket } from '@/mocks/types';
 import { filterTickets, PAGE_SIZE, tabCounts, type TicketSearch } from '../model/filters';
@@ -38,7 +37,6 @@ export interface TicketListState {
 
 export function useTicketList(search: TicketSearch, orgSlug: string, projectKey?: string): TicketListState {
 	const live = isLiveApi();
-	const now = useNow(15_000);
 	const user = useAuthStore((s) => s.user);
 	const tickets = useDb((s) => s.tickets);
 
@@ -58,13 +56,13 @@ export function useTicketList(search: TicketSearch, orgSlug: string, projectKey?
 
 	// -- Mock path ----------------------------------------------------------
 	const localCounts = useMemo(
-		() => (live || !user ? {} : tabCounts(tickets, user.id, now, projectKey)),
-		[live, tickets, user, now, projectKey],
+		() => (live || !user ? {} : tabCounts(tickets, user.id, projectKey)),
+		[live, tickets, user, projectKey],
 	);
 
 	const localFiltered = useMemo(
-		() => (live || !user ? [] : filterTickets(tickets, search, user.id, now, projectKey)),
-		[live, tickets, search, user, now, projectKey],
+		() => (live || !user ? [] : filterTickets(tickets, search, user.id, projectKey)),
+		[live, tickets, search, user, projectKey],
 	);
 
 	if (!live) {

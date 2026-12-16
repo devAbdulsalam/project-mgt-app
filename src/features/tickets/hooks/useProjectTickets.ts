@@ -1,6 +1,6 @@
 // Every ticket in a project, from whichever source is active.
 //
-// Boards, calendars and workload views all want the whole project rather than a
+// Boards and workload views all want the whole project rather than a
 // page of it, so this deliberately asks for a large limit instead of paging.
 // That is fine at the sizes a board is readable at, and the server caps it —
 // a project with thousands of open tickets has a usability problem before it
@@ -30,7 +30,7 @@ export function useProjectTickets(
 
 	const query = useQuery({
 		// Under the `tickets` root so every ticket write (which invalidates it)
-		// refreshes the board, calendar and workload too.
+		// refreshes the board and workload too.
 		queryKey: [...ticketKeys.all, 'project', orgSlug, projectKey],
 		queryFn: async ({ signal }) => {
 			const page = await api.get<TicketPage>(`/orgs/${orgSlug}/tickets`, {

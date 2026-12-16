@@ -16,7 +16,7 @@ export function ProjectStubTab({ section }: { section: keyof typeof meta }) {
 	return (
 		<Card>
 			<EmptyState icon={<m.icon size={20} />} title={`${m.title} is next on the roadmap`} action={<Link to="/$org/projects/$projectKey/board" params={{ org: org.slug, projectKey }} search={{}}><Button variant="primary">Open the board</Button></Link>}>
-				{m.blurb} The overview, list, board, calendar, workload and settings are live with mock data.
+				{m.blurb} The overview, list, board, workload and settings are live with mock data.
 			</EmptyState>
 		</Card>
 	);

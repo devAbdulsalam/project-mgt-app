@@ -106,7 +106,7 @@ export interface Kpi {
 	label: string;
 	value: string;
 	suffix?: string;
-	icon: 'ticket' | 'clock' | 'shield' | 'smile';
+	icon: 'ticket' | 'clock' | 'check' | 'plus';
 	tint: 'teal' | 'blue' | 'green' | 'yellow';
 	trend?: Trend;
 	note?: string;
@@ -115,8 +115,8 @@ export interface Kpi {
 export const kpis: Kpi[] = [
 	{ id: 'open', label: 'Open tickets', value: '164', icon: 'ticket', tint: 'teal', trend: { direction: 'up', label: '+9% vs last week', good: false } },
 	{ id: 'frt', label: 'First response', value: '24 min', icon: 'clock', tint: 'blue', trend: { direction: 'down', label: '-11 min vs last week', good: true } },
-	{ id: 'sla', label: 'SLA compliance', value: '91.6%', icon: 'shield', tint: 'green', trend: { direction: 'up', label: '+2.3% vs last week', good: true } },
-	{ id: 'csat', label: 'CSAT', value: '4.6', suffix: '/5', icon: 'smile', tint: 'yellow', note: '128 ratings this week' },
+	{ id: 'resolved', label: 'Resolved', value: '138', icon: 'check', tint: 'green', note: 'Closed out this period' },
+	{ id: 'created', label: 'New tickets', value: '147', icon: 'plus', tint: 'yellow', note: 'Raised this period' },
 ];
 
 export type Channel = 'whatsapp' | 'email' | 'phone' | 'portal';
@@ -144,20 +144,6 @@ export const channelShare: Array<{ channel: Channel; pct: number }> = [
 	{ channel: 'phone', pct: 12 },
 	{ channel: 'portal', pct: 6 },
 ];
-
-export const slaSummary = {
-	metPct: 91.6,
-	breakdown: [
-		{ key: 'met', label: 'Met', pct: 83, color: '#22a05b' },
-		{ key: 'risk', label: 'At risk', pct: 9, color: '#e0a100' },
-		{ key: 'breached', label: 'Breached', pct: 8, color: '#d93f3f' },
-	],
-	byPriority: [
-		{ label: 'P1 · Critical (1h / 4h)', pct: 96 },
-		{ label: 'P2 · High (2h / 8h)', pct: 92 },
-		{ label: 'P3 · Normal (4h / 2d)', pct: 86 },
-	],
-};
 
 export interface Client {
 	id: string;

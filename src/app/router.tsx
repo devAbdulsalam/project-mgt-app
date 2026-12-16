@@ -21,9 +21,7 @@ import { inboxSearchSchema, type InboxSearch } from '@/features/inbox/model';
 import {
 	projectsSearchSchema,
 	boardSearchSchema,
-	calendarSearchSchema,
 	workloadSearchSchema,
-	type CalendarSearch,
 	type WorkloadSearch,
 } from '@/features/projects/model';
 import { notificationsSearchSchema } from '@/features/notifications/model';
@@ -139,10 +137,6 @@ const ProjectBoardPage = lazyRouteComponent(
 const ProjectStubTab = lazyRouteComponent(
 	() => import('@/features/projects/pages/ProjectStubTab'),
 	'ProjectStubTab',
-);
-const ProjectCalendarPage = lazyRouteComponent(
-	() => import('@/features/projects/pages/ProjectCalendarPage'),
-	'ProjectCalendarPage',
 );
 const ProjectWorkloadPage = lazyRouteComponent(
 	() => import('@/features/projects/pages/ProjectWorkloadPage'),
@@ -597,13 +591,6 @@ const projectStubRoutes = (['backlog', 'sprints', 'roadmap'] as const).map(
 			component: () => <ProjectStubTab section={section} />,
 		}),
 );
-const projectCalendarRoute = createRoute({
-	getParentRoute: () => projectRoute,
-	path: 'calendar',
-	validateSearch: (input: Partial<CalendarSearch> & SearchSchemaInput) =>
-		calendarSearchSchema.parse(input),
-	component: ProjectCalendarPage,
-});
 const projectWorkloadRoute = createRoute({
 	getParentRoute: () => projectRoute,
 	path: 'workload',
@@ -892,7 +879,6 @@ const routeTree = rootRoute.addChildren([
 				projectOverviewRoute,
 				projectListRoute,
 				projectBoardRoute,
-				projectCalendarRoute,
 				projectWorkloadRoute,
 				projectSettingsIndexRoute,
 				projectSettingsRoute,
