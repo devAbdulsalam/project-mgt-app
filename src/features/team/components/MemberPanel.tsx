@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyRound, MessageSquare, MoreHorizontal, Pencil, X, Plus } from 'lucide-react';
+import { Copy, FolderKanban, KeyRound, MessageSquare, Pencil, Send, X, Plus } from 'lucide-react';
 import { Avatar, Button, LabelChip, Menu, ProgressBar, Select } from '@/shared/ui';
 import { useDb } from '@/mocks/db';
 import { useAuthStore } from '@/shared/lib/auth-store';
@@ -15,7 +15,7 @@ import { accessRoleLabel, useMyAccess, useOpenCounts, useTeamActions, type Acces
 const roles: MemberRole[] = ['Admin', 'Operations Lead', 'Support agent', 'Field engineer', 'Developer', 'Product lead', 'Designer', 'Engineer', 'Viewer'];
 const allTeams = ['Operations', 'Service desk', 'Field · Lagos', 'Field · Abuja', 'Field · Port Harcourt', 'Security · Kano', 'Network', 'PayBridge', 'Engineer app', 'Management'];
 
-export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onClose: () => void; meId: string }) {
+export function MemberPanel({ member, onClose, meId, embedded }: { member: TeamMember; onClose: () => void; meId: string; /** Inside a dialog that already shows the name and a close button. */ embedded?: boolean }) {
 	const update = useDb((s) => s.updateMember);
 	const live = isLiveApi();
 	const orgSlug = useAuthStore((s) => s.org)!.slug;
@@ -28,6 +28,7 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 	const [accessRole, setAccessRole] = useState<AccessRole>(member.accessRole ?? 'member');
 	const [clientId, setClientId] = useState(member.clientId ?? '');
 	const [showReminders, setShowReminders] = useState(false);
+	const [showProjects, setShowProjects] = useState(false);
 	const clientsQuery = useClients(live && accessRole === 'client' ? orgSlug : '');
 	const projectsQuery = useProjects(live ? orgSlug : '');
 	const manageable = access.can('member.update') && access.mayManage(member);
@@ -54,24 +55,52 @@ export function MemberPanel({ member, onClose, meId }: { member: TeamMember; onC
 	};
 
 	return (
-		<aside className="card flex h-max flex-col p-5" aria-label={`${member.name} details`}>
+		<aside className={embedded ? 'flex flex-col' : 'card flex h-max flex-col p-5'} aria-label={`${member.name} details`}>
 			<div className="flex items-start gap-3">
 				<Avatar name={member.name} tint={member.tint} src={member.avatarUrl} size="lg" className="size-14 text-base" />
 				<div className="min-w-0 flex-1">
-					{editing ? <input value={name} onChange={(e) => setName(e.target.value)} className="input h-8 text-[15px] font-semibold" aria-label="Name" /> : <b className="block text-[17px] font-semibold">{member.name}</b>}
+					{editing ? <input value={name} onChange={(e) => setName(e.target.value)} className="input h-8 text-[15px] font-semibold" aria-label="Name" /> : embedded ? <span className="block text-[13px] text-t1">{member.email}</span> : <b className="block text-[17px] font-semibold">{member.name}</b>}
 					<span className="text-xs text-t2">{live ? accessRoleLabel(member.accessRole) : `${member.role} · ${member.base}`} · {member.joinedAt ? `joined ${new Date(member.joinedAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : member.status === 'Invited' ? `invited ${relativeTime(member.invitedAt ?? now, now)}` : ''}</span>
 				</div>
-				<button type="button" onClick={onClose} className="text-t3 hover:text-t1" aria-label="Close"><X size={16} /></button>
+				{embedded ? null : <button type="button" onClick={onClose} className="text-t3 hover:text-t1" aria-label="Close"><X size={16} /></button>}
 			</div>
 			<div className="mt-4 flex flex-wrap gap-2">
 				{!live ? <Button size="md" onClick={() => setEditing((e) => !e)}><Pencil size={14} aria-hidden /> {editing ? 'Done' : 'Edit'}</Button> : null}
 				{member.phone && !live ? <Button size="md" onClick={() => toast(`Opening WhatsApp chat with ${member.name.split(' ')[0]}`)}><MessageSquare size={14} aria-hidden /> WhatsApp</Button> : null}
 				{manageable && (!live || member.status !== 'Invited') ? <Button size="md" onClick={() => { void actions.resetPassword(member); }}><KeyRound size={14} aria-hidden /> Reset password</Button> : null}
-				<Menu align="end" width="w-48" trigger={({ toggle, buttonProps }) => <Button size="md" iconOnly onClick={toggle} aria-label="More" {...buttonProps}><MoreHorizontal size={14} /></Button>} items={[
-					{ key: 'copy', label: 'Copy email', onSelect: () => { navigator.clipboard?.writeText(member.email).catch(() => {}); toast('Email copied'); } },
-					...(member.status === 'Invited' ? [{ key: 'resend', label: resendState(member, now).label, disabled: !resendState(member, now).ready, onSelect: () => { void actions.resendInvite(member); } }] : []),
-				]} />
+				{live && member.accessRole !== 'admin' && member.accessRole !== 'owner' ? (
+					<Button size="md" onClick={() => setShowProjects((v) => !v)} aria-expanded={showProjects}><FolderKanban size={14} aria-hidden /> Projects{member.projectIds?.length ? ` (${member.projectIds.length})` : ''}</Button>
+				) : null}
+				<Button size="md" onClick={() => { navigator.clipboard?.writeText(member.email).catch(() => {}); toast('Email copied'); }}><Copy size={14} aria-hidden /> Copy email</Button>
+				{member.status === 'Invited' ? <Button size="md" disabled={!resendState(member, now).ready} onClick={() => { void actions.resendInvite(member); }}><Send size={14} aria-hidden /> {resendState(member, now).label}</Button> : null}
 			</div>
+
+			{showProjects ? (
+				<section className="mt-3 rounded-[10px] border border-border p-3" aria-label={`${member.name}'s projects`}>
+					<p className="text-xs text-t2">
+						{member.name.split(' ')[0] || 'They'} sees only the tickets in the projects ticked here{member.accessRole === 'client' ? ' that you share with clients' : ''}.
+					</p>
+					{projectsQuery.isPending ? <p className="mt-2 text-xs text-t3">Loading projects…</p> : null}
+					{!projectsQuery.isPending && !(projectsQuery.data ?? []).length ? <p className="mt-2 text-xs text-t3">No projects yet.</p> : null}
+					<ul className="mt-2 divide-y divide-border">
+						{(projectsQuery.data ?? []).map((p) => {
+							const on = Boolean(member.projectIds?.includes(p.id));
+							return (
+								<li key={p.id} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+									<span className="min-w-0 truncate">{p.name} <span className="text-t3">{p.key}</span></span>
+									{access.can('project.update') ? (
+										<Button size="sm" variant={on ? 'ghost' : 'soft'} className={on ? 'text-danger-fg' : undefined} onClick={() => { if (!on || window.confirm(`Remove ${member.name} from ${p.name}? They stop seeing its tickets unless one is theirs.`)) void actions.setProject(member, p, !on); }}>
+											{on ? 'Remove' : 'Add'}
+										</Button>
+									) : (
+										<span className="text-xs text-t3">{on ? 'Member' : '—'}</span>
+									)}
+								</li>
+							);
+						})}
+					</ul>
+				</section>
+			) : null}
 
 			{live && member.status === 'Invited' ? (
 				<p className="mt-3 rounded-sm bg-info-bg px-3 py-2 text-xs text-info-fg" role="note">

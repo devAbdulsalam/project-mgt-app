@@ -8,6 +8,26 @@ export interface NavItem {
 	badge?: number;
 }
 
+/**
+ * Icon colour per section in the sidebar: a light shade that reads on the
+ * navy rail, and the solid shade for when the item is active (on canvas).
+ * Literal class names so Tailwind keeps them.
+ */
+export const navAccent: Record<string, { idle: string; active: string }> = {
+	dashboard: { idle: 'text-blue-border', active: 'group-data-[status=active]:text-blue' },
+	inbox: { idle: 'text-teal-border', active: 'group-data-[status=active]:text-teal' },
+	tickets: { idle: 'text-purple-border', active: 'group-data-[status=active]:text-purple' },
+	projects: { idle: 'text-warning-border', active: 'group-data-[status=active]:text-orange' },
+	boards: { idle: 'text-info-border', active: 'group-data-[status=active]:text-info' },
+	customers: { idle: 'text-green-border', active: 'group-data-[status=active]:text-green' },
+	programs: { idle: 'text-orange-border', active: 'group-data-[status=active]:text-orange' },
+	expenses: { idle: 'text-red-border', active: 'group-data-[status=active]:text-red' },
+	kb: { idle: 'text-teal-border', active: 'group-data-[status=active]:text-teal' },
+	reports: { idle: 'text-blue-border', active: 'group-data-[status=active]:text-blue' },
+	notifications: { idle: 'text-warning-border', active: 'group-data-[status=active]:text-warning' },
+	users: { idle: 'text-purple-border', active: 'group-data-[status=active]:text-purple' },
+}
+
 export const sidebarNav: NavItem[] = [
 	{ to: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
 	{ to: 'inbox', label: 'My Work', icon: Inbox },

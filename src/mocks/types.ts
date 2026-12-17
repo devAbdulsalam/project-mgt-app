@@ -18,7 +18,7 @@ export type Status =
 export type StatusCategory = 'todo' | 'inprogress' | 'done';
 export type Impact = 'S1 · Branch down' | 'S2 · Degraded' | 'S3 · Single user' | 'S4 · Cosmetic';
 
-export type Tint = 'teal' | 'tan' | 'green' | 'lavender' | 'grey';
+export type Tint = 'teal' | 'tan' | 'green' | 'lavender' | 'grey' | 'blue' | 'purple' | 'orange' | 'pink' | 'info';
 
 export type MemberRole = 'Admin' | 'Operations Lead' | 'Support agent' | 'Field engineer' | 'Developer' | 'Product lead' | 'Designer' | 'Engineer' | 'Viewer' | 'Super Admin';
 export type MemberStatus = 'Active' | 'Invited' | 'Deactivated';
@@ -412,6 +412,8 @@ export interface KbArticle {
 	visibility: 'internal' | 'public';
 	status: 'Published' | 'Draft';
 	tags: string[];
+	/** Live: the project it is filed under; absent means the whole workspace. */
+	projectId?: string;
 }
 
 export interface SlaPolicyRow {

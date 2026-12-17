@@ -160,11 +160,11 @@ export function ProjectWorkloadPage() {
 			</div>
 
 			<section className="grid grid-cols-2 gap-4 xl:grid-cols-5" aria-label="Workload summary">
-				<StatTile label="Team capacity" value={fmtHours(totals.capacity)} sub={`${rows.length} active members`} />
-				<StatTile label="Planned load" value={fmtHours(totals.load)} sub={`${open.length - unassigned.length} assigned issues`} />
-				<StatTile label="Utilisation" value={`${totals.pct}%`} sub={utilisationTone(totals.pct).label} subTone={totals.pct > 100 ? 'bad' : totals.pct >= 80 ? 'muted' : 'good'} />
-				<StatTile label="Over capacity" value={String(totals.over)} sub={totals.over ? 'members need rebalancing' : 'nobody overloaded'} subTone={totals.over ? 'bad' : 'good'} />
-				<StatTile label="Unassigned" value={String(unassigned.length)} sub={`${fmtHours(totals.unassignedHours)} of work waiting`} subTone={unassigned.length ? 'muted' : 'good'} className="col-span-2 xl:col-span-1" />
+				<StatTile accent="blue" label="Team capacity" value={fmtHours(totals.capacity)} sub={`${rows.length} active members`} />
+				<StatTile accent="purple" label="Planned load" value={fmtHours(totals.load)} sub={`${open.length - unassigned.length} assigned issues`} />
+				<StatTile accent="teal" label="Utilisation" value={`${totals.pct}%`} sub={utilisationTone(totals.pct).label} subTone={totals.pct > 100 ? 'bad' : totals.pct >= 80 ? 'muted' : 'good'} />
+				<StatTile accent="red" label="Over capacity" value={String(totals.over)} sub={totals.over ? 'members need rebalancing' : 'nobody overloaded'} subTone={totals.over ? 'bad' : 'good'} />
+				<StatTile accent="warning" label="Unassigned" value={String(unassigned.length)} sub={`${fmtHours(totals.unassignedHours)} of work waiting`} subTone={unassigned.length ? 'muted' : 'good'} className="col-span-2 xl:col-span-1" />
 			</section>
 
 			<section className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">

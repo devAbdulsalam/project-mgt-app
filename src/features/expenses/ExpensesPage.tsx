@@ -183,15 +183,16 @@ export function ExpensesPage() {
 		>
 			<div className="space-y-4">
 				<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-					<StatTile label="Approved" value={formatMoney(totals?.approved ?? 0, currency)} sub="counts as spent" />
-					<StatTile label="Paid" value={formatMoney(totals?.paid ?? 0, currency)} />
+					<StatTile accent="green" label="Approved" value={formatMoney(totals?.approved ?? 0, currency)} sub="counts as spent" />
+					<StatTile accent="teal" label="Paid" value={formatMoney(totals?.paid ?? 0, currency)} />
 					<StatTile
+						accent="warning"
 						label="Awaiting approval"
 						value={formatMoney(totals?.submitted ?? 0, currency)}
 						sub={totals?.awaitingCount ? `${totals.awaitingCount} claim${totals.awaitingCount === 1 ? '' : 's'}` : 'nothing pending'}
 						subTone={totals?.awaitingCount ? 'bad' : 'muted'}
 					/>
-					<StatTile label="Drafts" value={formatMoney(totals?.draft ?? 0, currency)} sub="not submitted" />
+					<StatTile accent="info" label="Drafts" value={formatMoney(totals?.draft ?? 0, currency)} sub="not submitted" />
 				</div>
 
 				<div className="flex flex-wrap items-center gap-3">

@@ -6,6 +6,7 @@
 // identity and branding, business hours, API keys. The rest of the
 // page (channels, automation, billing, webhooks…) has no server model yet.
 
+import { cn } from '@/shared/lib/cn';
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { KeyRound, Copy, Trash2 } from 'lucide-react';
@@ -232,74 +233,73 @@ export function LiveNotificationPrefs() {
 	const inApp = (id: string) => prefs.in_app[id] !== false;
 	const email = (id: string) => prefs.email[id] !== false;
 
+	const events = NOTIF_EVENTS.filter((ev) => !isClient || !ev.staffOnly);
+	const digestOptions = [
+		{ id: 'off', label: 'Right away', sub: 'One email per event' },
+		{ id: 'daily', label: 'Daily', sub: 'One summary a day' },
+		{ id: 'weekly', label: 'Weekly', sub: 'One summary a week' },
+	] as const;
+
 	return (
 		<div className="space-y-4">
-			<Card className="overflow-x-auto">
-				<table className="w-full min-w-[540px] text-[13px]">
-					<thead>
-						<tr className="bg-muted text-left text-[11px] font-semibold tracking-wider text-t2 uppercase">
-							<th className="px-5 py-3">Event</th>
-							<th className="px-4 py-3 text-center">In-app</th>
-							<th className="px-4 py-3 text-center">Email</th>
-						</tr>
-					</thead>
-					<tbody>
-						{NOTIF_EVENTS.filter((ev) => !isClient || !ev.staffOnly).map((ev) => (
-							<tr key={ev.id} className="border-t border-border">
-								<td className="px-5 py-3">
-									<b className="block">{ev.label}</b>
-									<span className="text-xs text-t2">{ev.sub}</span>
-								</td>
-								<td className="px-4 py-3 text-center">
-									<Switch
-										size="sm"
-										on={inApp(ev.id)}
-										onChange={(v: boolean) => setInApp(ev.id, v)}
-										label={`In-app: ${ev.label}`}
-									/>
-								</td>
-								<td className="px-4 py-3 text-center">
-									<Switch
-										size="sm"
-										on={email(ev.id)}
-										onChange={(v: boolean) => setEmail(ev.id, v)}
-										label={`Email: ${ev.label}`}
-									/>
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
+			<Card className="p-0">
+				<div className="flex items-center gap-3 border-b border-border px-5 py-4">
+					<div className="min-w-0 flex-1">
+						<h3 className="text-[15px] font-semibold">What you hear about</h3>
+						<p className="mt-0.5 text-xs text-t2">Changes save as you switch them.</p>
+					</div>
+					<div className="hidden w-[132px] shrink-0 grid-cols-2 text-center text-[11px] font-semibold tracking-wider text-t3 uppercase sm:grid">
+						<span>In app</span>
+						<span>Email</span>
+					</div>
+				</div>
+				<ul className="divide-y divide-border">
+					{events.map((ev) => (
+						<li key={ev.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+							<div className="min-w-0 flex-1">
+								<b className="block text-[13px] font-semibold">{ev.label}</b>
+								<span className="mt-0.5 block text-xs leading-relaxed text-t2">{ev.sub}</span>
+							</div>
+							<div className="flex shrink-0 gap-6 sm:grid sm:w-[132px] sm:grid-cols-2 sm:gap-0 sm:justify-items-center">
+								<label className="flex items-center gap-2 text-xs text-t2 sm:block">
+									<Switch size="sm" on={inApp(ev.id)} onChange={(v: boolean) => setInApp(ev.id, v)} label={`In app: ${ev.label}`} />
+									<span className="sm:hidden">In app</span>
+								</label>
+								<label className="flex items-center gap-2 text-xs text-t2 sm:block">
+									<Switch size="sm" on={email(ev.id)} onChange={(v: boolean) => setEmail(ev.id, v)} label={`Email: ${ev.label}`} />
+									<span className="sm:hidden">Email</span>
+								</label>
+							</div>
+						</li>
+					))}
+				</ul>
 			</Card>
 
-			<Card className="p-6">
-				<CardHeader
-					title="Email digest"
-					sub="Instead of one email per event, receive a summary. Sent at the hour configured in your profile timezone."
-				/>
-				<div className="mt-3 flex flex-wrap gap-3">
-					{(['off', 'daily', 'weekly'] as const).map((opt) => (
-						<button
-							key={opt}
-							type="button"
-							onClick={() => setDigest(opt)}
-							disabled={mutation.isPending}
-							className={`rounded-[8px] border px-4 py-2 text-[13px] font-medium capitalize transition-colors ${
-								prefs.digest === opt
-									? 'border-brand-900 bg-brand-900 text-white'
-									: 'border-border text-t2 hover:bg-muted'
-							}`}
-							aria-pressed={prefs.digest === opt}
-						>
-							{opt === 'off' ? 'Real-time (no digest)' : `${opt.charAt(0).toUpperCase()}${opt.slice(1)} digest`}
-						</button>
-					))}
+			<Card className="p-5">
+				<h3 className="text-[15px] font-semibold">When emails arrive</h3>
+				<p className="mt-0.5 text-xs text-t2">Get each email as it happens, or bundle them into one summary.</p>
+				<div className="mt-4 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Email frequency">
+					{digestOptions.map((opt) => {
+						const on = prefs.digest === opt.id;
+						return (
+							<button
+								key={opt.id}
+								type="button"
+								role="radio"
+								aria-checked={on}
+								onClick={() => setDigest(opt.id)}
+								disabled={mutation.isPending}
+								className={cn(
+									'rounded-[10px] border px-4 py-3 text-left transition-colors disabled:opacity-60',
+									on ? 'border-brand-900 bg-brand-100 ring-1 ring-brand-900' : 'border-border hover:bg-muted',
+								)}
+							>
+								<b className={cn('block text-[13px] font-semibold', on ? 'text-brand-900' : 'text-t1')}>{opt.label}</b>
+								<span className="mt-0.5 block text-xs text-t2">{opt.sub}</span>
+							</button>
+						);
+					})}
 				</div>
-				<p className="mt-2 text-xs text-t2">
-					{prefs.digest === 'off'
-						? 'Every notification triggers its own email immediately.'
-						: `Notifications are batched into a ${prefs.digest} email.`}
-				</p>
 			</Card>
 
 			{isClient ? null : <ReminderSettingsCard path="/notifications/reminders" />}

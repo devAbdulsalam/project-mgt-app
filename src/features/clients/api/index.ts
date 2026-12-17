@@ -18,7 +18,7 @@ import { useClientContacts, useClientNotes, useClientStats, type ClientStatsDto 
 import type { TicketPage } from '@/features/tickets/api/contracts';
 import { ticketDtoToDomain } from '@/features/tickets/api/mapper';
 
-const TINTS: Tint[] = ['teal', 'tan', 'green', 'lavender', 'grey'];
+const TINTS: Tint[] = ['teal', 'blue', 'purple', 'green', 'orange', 'pink', 'info', 'lavender'];
 
 /** Stable per client, so a card does not change colour between renders. */
 function tintFor(id: string): Tint {

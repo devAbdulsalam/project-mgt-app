@@ -3,7 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChevronDown, Download, Mail, Plus, Sparkles } from 'lucide-react';
 import { AppShell, MobileHeader } from '@/shared/layouts/AppShell';
-import { Avatar, Button, Card, CardHeader, Dialog, Field, Input, Menu, ProgressBar, Select, StatTile } from '@/shared/ui';
+import { Avatar, Button, Card, CardHeader, Dialog, Field, Input, Menu, ProgressBar, Select, STAT_ACCENTS, StatTile } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore } from '@/shared/lib/auth-store';
 import { downloadCsv } from '@/shared/lib/csv';
@@ -92,7 +92,7 @@ export function ReportsPage() {
 				) : null
 			) : isService ? (
 				<>
-					<div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">{service.kpis.map((k) => <StatTile key={k.label} label={k.label} value={k.value} sub={search.compare ? k.sub : k.sub.replace(/ vs prev/, '')} subTone={k.tone} />)}</div>
+					<div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">{service.kpis.map((k, i) => <StatTile key={k.label} accent={STAT_ACCENTS[i % STAT_ACCENTS.length]} label={k.label} value={k.value} sub={search.compare ? k.sub : k.sub.replace(/ vs prev/, '')} subTone={k.tone} />)}</div>
 					<div className="mt-4 grid gap-4 xl:grid-cols-[1.45fr_1fr] [&>*]:min-w-0">
 						<Card className="p-5" data-tour="reports-chart">
 							<CardHeader title="Resolution time · daily" sub="Median hours to resolve, by priority" action={<span className="flex gap-3 text-xs">{[['P1', '#b91c1c'], ['P2', '#c2410c'], ['P3', '#2f5f70']].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: c }} />{l}</span>)}</span>} />
@@ -123,7 +123,7 @@ export function ReportsPage() {
 				</>
 			) : (
 				<>
-					<div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{projects.kpis.map((k) => <StatTile key={k.label} label={k.label} value={k.value} sub={k.sub} subTone={k.tone} />)}</div>
+					<div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{projects.kpis.map((k, i) => <StatTile key={k.label} accent={STAT_ACCENTS[i % STAT_ACCENTS.length]} label={k.label} value={k.value} sub={k.sub} subTone={k.tone} />)}</div>
 					<div className="mt-4 grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
 						<Card className="p-5"><CardHeader title="Velocity" sub="Story points committed vs completed per sprint" /><div className="mt-3 h-[240px]" role="img" aria-label="Velocity bar chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={projects.velocity} margin={{ top: 8, right: 8, left: -16, bottom: 0 }} barCategoryGap="30%"><CartesianGrid vertical={false} stroke="#e5e8ec" /><XAxis dataKey="sprint" tick={{ fontSize: 11, fill: '#5f6e78' }} tickLine={false} axisLine={false} /><YAxis tick={{ fontSize: 11, fill: '#8a97a0' }} tickLine={false} axisLine={false} /><Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: '1px solid #e5e8ec' }} /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar dataKey="committed" fill="#cbd2d9" radius={[3, 3, 0, 0]} isAnimationActive={false} name="Committed" /><Bar dataKey="completed" fill="#2f5f70" radius={[3, 3, 0, 0]} isAnimationActive={false} name="Completed" /></BarChart></ResponsiveContainer></div></Card>
 						<Card className="p-5"><CardHeader title="Cycle time" sub="Days from In progress to Done, weekly median" /><div className="mt-3 h-[240px]" role="img" aria-label="Cycle time line chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={projects.cycle} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}><CartesianGrid vertical={false} stroke="#e5e8ec" /><XAxis dataKey="week" tick={{ fontSize: 11, fill: '#5f6e78' }} tickLine={false} axisLine={false} /><YAxis tick={{ fontSize: 11, fill: '#8a97a0' }} tickLine={false} axisLine={false} domain={[0, 6]} tickFormatter={(v: number) => `${v}d`} /><Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: '1px solid #e5e8ec' }} formatter={(v) => [`${v} days`]} /><ReferenceLine y={4} stroke="#e0a100" strokeDasharray="4 4" label={{ value: 'Target 4d', fontSize: 10, fill: '#8a6a10', position: 'insideTopRight' }} /><Line type="monotone" dataKey="days" stroke="#2f5f70" strokeWidth={2} dot={false} isAnimationActive={false} name="Cycle time" /></LineChart></ResponsiveContainer></div></Card>

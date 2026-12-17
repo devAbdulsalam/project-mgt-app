@@ -8,6 +8,7 @@ import { AppShell, MobileHeader } from '@/shared/layouts/AppShell';
 import { Avatar, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, LabelChip, Pill, Select, Textarea } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore } from '@/shared/lib/auth-store';
+import { useProjects } from '@/api/resources';
 import { relativeTime, useNow } from '@/shared/lib/time';
 import { toast } from '@/shared/lib/toast-store';
 import { memberById, useDb } from '@/mocks/db';
@@ -18,13 +19,14 @@ import { useKbActions, useKbArticle, useKbList } from './api';
 import { RichText } from '@/features/tickets/components/TicketDetailParts';
 import { kbCategories, type KbSearch } from './model';
 
-const schema = z.object({ title: z.string().trim().min(4, 'Give the article a title'), category: z.string().min(1), summary: z.string().trim().min(10, 'One sentence summary'), body: z.string().trim().min(20, 'Write the article body'), visibility: z.enum(['internal', 'public']), tags: z.string().optional(), status: z.enum(['Published', 'Draft']) });
+const schema = z.object({ title: z.string().trim().min(4, 'Give the article a title'), category: z.string().min(1), summary: z.string().trim().min(10, 'One sentence summary'), body: z.string().trim().min(20, 'Write the article body'), visibility: z.enum(['internal', 'public']), projectId: z.string().optional(), tags: z.string().optional(), status: z.enum(['Published', 'Draft']) });
 type Form = z.infer<typeof schema>;
 
 function ArticleDialog({ open, onClose, article, onSaved }: { open: boolean; onClose: () => void; article?: KbArticle; onSaved: (slug: string) => void }) {
 	const org = useAuthStore((s) => s.org)!;
 	const kbActions = useKbActions(org.slug);
-	const valuesFor = (a?: KbArticle): Form => a ? { title: a.title, category: a.category, summary: a.summary, body: a.body, visibility: a.visibility, tags: a.tags.join(', '), status: a.status } : { title: '', category: kbCategories[0]!, summary: '', body: '', visibility: 'internal', tags: '', status: 'Published' };
+	const projectsQuery = useProjects(org.slug);
+	const valuesFor = (a?: KbArticle): Form => a ? { title: a.title, category: a.category, summary: a.summary, body: a.body, visibility: a.visibility, projectId: a.projectId ?? '', tags: a.tags.join(', '), status: a.status } : { title: '', category: kbCategories[0]!, summary: '', body: '', visibility: 'internal', projectId: '', tags: '', status: 'Published' };
 	const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: valuesFor(article) });
 	// The form is mounted before the article's body has loaded (live), so take
 	// the values each time it opens rather than once at mount.
@@ -54,6 +56,7 @@ function ArticleDialog({ open, onClose, article, onSaved }: { open: boolean; onC
 				<Field label="Title" required error={form.formState.errors.title?.message} className="sm:col-span-2">{(id) => <Input id={id} {...form.register('title')} />}</Field>
 				<Field label="Category">{(id) => <Select id={id} {...form.register('category')}>{kbCategories.map((c) => <option key={c}>{c}</option>)}</Select>}</Field>
 				<Field label="Visibility">{(id) => <Select id={id} {...form.register('visibility')}><option value="internal">Internal · team only</option><option value="public">Public · client portal</option></Select>}</Field>
+				{projectsQuery.data ? <Field label="Project" hint="who can read it" className="sm:col-span-2">{(id) => <Select id={id} {...form.register('projectId')}><option value="">Whole workspace · all staff</option>{projectsQuery.data.map((p) => <option key={p.id} value={p.id}>{p.name} · its people only</option>)}</Select>}</Field> : null}
 				<Field label="Summary" required error={form.formState.errors.summary?.message} className="sm:col-span-2">{(id) => <Input id={id} placeholder="One sentence shown in search results" {...form.register('summary')} />}</Field>
 				<Field label="Body" required hint="Markdown: **bold**, numbered steps, `code`" error={form.formState.errors.body?.message} className="sm:col-span-2">{(id) => <Textarea id={id} rows={12} className="font-mono text-[12px]" {...form.register('body')} />}</Field>
 				<Field label="Tags" hint="comma separated">{(id) => <Input id={id} placeholder="m365, identity" {...form.register('tags')} />}</Field>

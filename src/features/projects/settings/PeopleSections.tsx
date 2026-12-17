@@ -15,6 +15,7 @@ import type { AutomationRule, Project, ProjectRole, TeamMember } from '@/mocks/t
 import { SaveBar, SectionCard } from './shared';
 import { useProjectSettings, useSaveProjectSettings, useSectionDraft, useWorkspaceMembers } from './hooks';
 import { uid } from './model';
+import { AddMembersDialog } from './AddMembersDialog';
 
 // ---------------- Members & roles ----------------
 
@@ -47,7 +48,6 @@ export function MembersSection({ project, orgSlug }: { project: Project; orgSlug
 	const allMembers = useWorkspaceMembers();
 	const { tickets } = useProjectTickets(orgSlug, project.key);
 	const [adding, setAdding] = useState(false);
-	const [q, setQ] = useState('');
 	const live = isLiveApi();
 	const liveRoles = useLiveProjectRoles(orgSlug, project.key);
 	const liveRoleOf = (id: string): LiveRole => liveRoles.data?.find((r) => r.user_id === id)?.role ?? (id === project.leadId ? 'lead' : 'contributor');
@@ -69,11 +69,7 @@ export function MembersSection({ project, orgSlug }: { project: Project; orgSlug
 		if (!(await actions.update(project, { memberIds: project.memberIds.filter((id) => id !== m.id) }))) return;
 		toast(`${m.name} removed from ${project.key}`, { tone: 'success', description: openCount(m.id) ? `${openCount(m.id)} open issues stay assigned; reassign from Workload.` : undefined });
 	};
-	const add = async (m: TeamMember) => {
-		if (!(await actions.update(project, { memberIds: [...project.memberIds, m.id] }))) return;
-		toast(`${m.name} added as a member`, { tone: 'success' });
-	};
-	const candidates = allMembers.filter((m) => !project.memberIds.includes(m.id) && m.status !== 'Deactivated' && (!q || `${m.name} ${m.role} ${m.team}`.toLowerCase().includes(q.toLowerCase())));
+	const addMany = (ids: string[]) => actions.update(project, { memberIds: [...new Set([...project.memberIds, ...ids])] });
 
 	return (
 		<SectionCard title="Members & roles" sub={`${members.length} people · roles here override workspace roles for this project only.`} action={<Button variant="primary" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden /> Add member</Button>}>
@@ -109,15 +105,7 @@ export function MembersSection({ project, orgSlug }: { project: Project; orgSlug
 			</div>
 			<p className="mt-3 text-xs text-t2">Change the lead under <Link to="/$org/projects/$projectKey/settings/$section" params={{ org: orgSlug, projectKey: project.key, section: 'general' }} className="text-brand-600 hover:underline">General</Link>. Workspace admins always have access.</p>
 
-			<Dialog open={adding} onClose={() => setAdding(false)} title="Add members" width="max-w-[520px]" footer={<Button variant="primary" onClick={() => setAdding(false)}>Done</Button>}>
-				<Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people by name, role or team" autoFocus />
-				<ul className="mt-3 max-h-[360px] divide-y divide-border overflow-y-auto">
-					{candidates.map((m) => (
-						<li key={m.id} className="flex items-center gap-2.5 py-2.5 text-[13px]"><Avatar name={m.name} tint={m.tint} src={m.avatarUrl} /><div className="min-w-0 flex-1"><b className="block truncate">{m.name}</b><span className="text-xs text-t2">{m.role} · {m.team}{m.status === 'Invited' ? ' · invite pending' : ''}</span></div><Button size="sm" onClick={() => void add(m)}><Plus size={13} aria-hidden /> Add</Button></li>
-					))}
-					{candidates.length === 0 ? <li className="py-6 text-center text-[13px] text-t3">Everyone matching is already on the project.</li> : null}
-				</ul>
-			</Dialog>
+			<AddMembersDialog open={adding} onClose={() => setAdding(false)} project={project} orgSlug={orgSlug} people={allMembers} onAdd={addMany} />
 		</SectionCard>
 	);
 }

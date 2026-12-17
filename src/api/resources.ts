@@ -263,6 +263,8 @@ export const useVisits = (org: string, filters: { engineer?: string; client_id?:
 // -- Knowledge base ---------------------------------------------------------
 
 export interface ArticleDto {
+	/** The project it is filed under; null for the whole workspace. */
+	project_id?: string | null;
 	id: string;
 	slug: string;
 	title: string;

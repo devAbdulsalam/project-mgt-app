@@ -133,7 +133,7 @@ export function TeamPage() {
 
 			</div>
 
-			<Dialog open={!!current} onClose={() => setSearch({ member: undefined })} title={current?.name} width="max-w-[520px]">{current ? <div className="p-4"><MemberPanel member={current} meId={user.id} onClose={() => setSearch({ member: undefined })} /></div> : null}</Dialog>
+			<Dialog open={!!current} onClose={() => setSearch({ member: undefined })} title={current?.name} width="max-w-[520px]">{current ? <div className="p-4"><MemberPanel member={current} meId={user.id} embedded onClose={() => setSearch({ member: undefined })} /></div> : null}</Dialog>
 			<InviteDialog open={inviting} onClose={() => setInviting(false)} />
 		</AppShell>
 	);

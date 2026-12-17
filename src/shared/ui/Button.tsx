@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'soft' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'soft' | 'danger' | 'success' | 'accent';
 type Size = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -18,7 +18,9 @@ const variants: Record<Variant, string> = {
 	secondary: 'bg-white border-border-strong text-t1 hover:bg-muted',
 	ghost: 'bg-transparent border-transparent text-t2 hover:bg-muted hover:text-t1',
 	soft: 'bg-brand-100 border-brand-100 text-brand-900 hover:bg-[#cfe6ec]',
-	danger: 'bg-danger border-danger text-white hover:bg-[#c53030]',
+	danger: 'bg-red border-red text-white hover:bg-red-fg hover:border-red-fg',
+	success: 'bg-green-fg border-green-fg text-white hover:bg-[#166534] hover:border-[#166534]',
+	accent: 'bg-blue border-blue text-white hover:bg-blue-fg hover:border-blue-fg',
 };
 
 const sizes: Record<Size, string> = {

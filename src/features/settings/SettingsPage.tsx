@@ -1964,10 +1964,43 @@ function NotifPrefs() {
 
 // ---------- page ----------
 
+/** Settings for someone who is not a workspace admin: their own notifications. */
+function PersonalSettings() {
+	const org = useAuthStore((s) => s.org)!;
+	const user = useAuthStore((s) => s.user);
+	const client = org.memberRole === 'client';
+	return (
+		<AppShell
+			meta={{ title: 'Settings', subtitle: 'Your notifications' }}
+			mobileHeader={
+				<MobileHeader>
+					<h1 className="text-xl font-semibold">Your notifications</h1>
+					<p className="mt-0.5 text-xs text-on-dark-muted">{org.name}</p>
+				</MobileHeader>
+			}
+		>
+			<div className="mx-auto w-full max-w-3xl">
+				<div className="mb-4 hidden lg:block">
+					<h2 className="text-[22px] font-semibold">Your notifications</h2>
+					<p className="mt-1 text-[13px] text-t2">
+						Choose what you hear about in {org.name}, and how. These settings are yours{user?.email ? ` (${user.email})` : ''} and don’t affect anyone else.
+						{client ? '' : ' Workspace settings are managed by your admins.'}
+					</p>
+				</div>
+				<LiveNotificationPrefs />
+			</div>
+		</AppShell>
+	);
+}
+
 export function SettingsPage() {
 	const org = useAuthStore((s) => s.org)!;
 	const { section } = useParams({ from: '/authed/$org/settings/$section' });
 	const navigate = useNavigate();
+	// Workspace settings are the admins'. Everyone else has one page of their
+	// own — how they hear about things — without a menu of screens they cannot use.
+	const personal = isLiveApi() && org.memberRole !== 'owner' && org.memberRole !== 'admin';
+	if (personal) return <PersonalSettings />;
 	const title = sectionTitle(section);
 	const group =
 		settingsSections.find((g) => g.items.some(([k]) => k === section))?.group ??

@@ -371,6 +371,8 @@ export interface ProgramActions {
 		endsOn?: string;
 		leadId?: string;
 		clientId?: string;
+		/** File under a project; absent for the whole workspace. */
+		projectId?: string;
 	}) => Promise<string | null>;
 	updateProgram: (key: string, patch: Record<string, unknown>) => Promise<void>;
 	setArchived: (key: string, archived: boolean) => Promise<void>;
@@ -489,6 +491,7 @@ export function useProgramActions(org: string): ProgramActions {
 						ends_on: input.endsOn,
 						lead_id: input.leadId,
 						client_id: input.clientId,
+						project_id: input.projectId || undefined,
 					},
 					idempotencyKey: crypto.randomUUID(),
 				});

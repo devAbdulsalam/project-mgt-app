@@ -14,6 +14,7 @@ import { useProjectList } from '@/features/projects/hooks/useProjectList';
 import { useClientDetail } from '../api';
 import type { ClientDetailSearch, ClientTab } from '../model';
 import { AddContactDialog, NoteComposer } from '../components/ClientDialogs';
+import { ClientPeople } from '../components/ClientPeople';
 
 /** A real link for each way the contact can be reached. */
 function ContactLinks({ contact }: { contact: ClientContact }) {
@@ -89,6 +90,7 @@ export function ClientDetailPage() {
 	const place = [client.industry, client.city].filter(Boolean).join(' · ');
 	const tabs: { key: ClientTab; label: string; count?: number }[] = [
 		{ key: 'overview', label: 'Overview' },
+		{ key: 'people', label: 'People' },
 		{ key: 'tickets', label: 'Tickets', count: open.length },
 		{ key: 'contacts', label: 'Contacts', count: client.contacts.length },
 		{ key: 'notes', label: 'Notes', count: client.notes.length },
@@ -169,6 +171,10 @@ export function ClientDetailPage() {
 						</Card>
 					</div>
 				</div>
+			) : null}
+
+			{search.tab === 'people' ? (
+				<ClientPeople orgSlug={org.slug} client={client} projects={projects} tickets={tickets} onOpenTicket={(key) => setSearch({ panel: key })} />
 			) : null}
 
 			{search.tab === 'tickets' ? (

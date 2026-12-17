@@ -32,6 +32,7 @@ function toDomain(dto: ArticleDto & { body?: string }): KbArticle {
 		// reads as a draft because neither is published.
 		status: dto.status === 'published' ? 'Published' : 'Draft',
 		tags: dto.tags ?? [],
+		projectId: dto.project_id ?? undefined,
 	};
 }
 
@@ -67,6 +68,8 @@ export interface ArticleInput {
 	tags: string[];
 	visibility: KbArticle['visibility'];
 	status: KbArticle['status'];
+	/** File under a project; empty for the whole workspace. */
+	projectId?: string;
 }
 
 export function useKbActions(orgSlug: string) {
@@ -97,6 +100,7 @@ export function useKbActions(orgSlug: string) {
 						// Said in the same call, so a published article is never briefly a draft.
 						status: input.status === 'Published' ? 'published' : 'draft',
 						visibility: input.visibility,
+						project_id: input.projectId || undefined,
 					},
 					idempotencyKey: crypto.randomUUID(),
 				});
@@ -125,6 +129,7 @@ export function useKbActions(orgSlug: string) {
 			// they are sent as separate fields rather than one "live" flag.
 			if (patch.status !== undefined) body.status = patch.status === 'Published' ? 'published' : 'draft';
 			if (patch.visibility !== undefined) body.visibility = patch.visibility;
+			if (patch.projectId !== undefined) body.project_id = patch.projectId || null;
 
 			try {
 				await api.patch(`/orgs/${orgSlug}/kb/${slug}`, { json: body });

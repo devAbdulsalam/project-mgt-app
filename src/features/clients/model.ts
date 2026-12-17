@@ -8,7 +8,7 @@ export const clientsSearchSchema = z.object({
 });
 export type ClientsSearch = z.infer<typeof clientsSearchSchema>;
 
-export const clientTabs = ['overview', 'tickets', 'contacts', 'notes'] as const;
+export const clientTabs = ['overview', 'people', 'tickets', 'contacts', 'notes'] as const;
 export type ClientTab = (typeof clientTabs)[number];
 export const clientDetailSearchSchema = z.object({ tab: z.enum(clientTabs).catch('overview').default('overview'), panel: z.string().optional() });
 export type ClientDetailSearch = z.infer<typeof clientDetailSearchSchema>;

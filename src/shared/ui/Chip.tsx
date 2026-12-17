@@ -23,7 +23,7 @@ export function FilterChip({ label, value, onClear, onClick, active, className, 
 }
 
 export function LabelChip({ children, onRemove, tone }: { children: ReactNode; onRemove?: () => void; tone?: number }) {
-	const tones = ['bg-info-bg text-info-fg', 'bg-high-bg text-high-fg', 'bg-purple-bg text-purple-fg', 'bg-green-bg text-green-fg', 'bg-tan-bg text-tan-fg', 'bg-lavender-bg text-lavender-fg'];
+	const tones = ['bg-blue-bg text-blue-fg', 'bg-orange-bg text-orange-fg', 'bg-purple-bg text-purple-fg', 'bg-green-bg text-green-fg', 'bg-teal-bg text-teal-fg', 'bg-pink-bg text-pink-fg', 'bg-info-bg text-info-fg', 'bg-warning-bg text-warning-fg'];
 	const t = tone ?? (typeof children === 'string' ? Math.abs([...children].reduce((a, c) => a + c.charCodeAt(0), 0)) % tones.length : 0);
 	return (
 		<span className={cn('inline-flex h-5 items-center gap-1 rounded-[6px] px-2 text-[11px] font-medium', tones[t])}>

@@ -1,12 +1,17 @@
 import { cn } from '@/shared/lib/cn';
 import { initials } from '@/shared/lib/format';
 
-export type Tint = 'teal' | 'tan' | 'green' | 'lavender' | 'grey' | 'dark';
+export type Tint = 'teal' | 'tan' | 'green' | 'lavender' | 'grey' | 'dark' | 'blue' | 'purple' | 'orange' | 'pink' | 'info';
 type Size = 'xs' | 'sm' | 'md' | 'lg';
 
 const tints: Record<Tint, string> = {
-	teal: 'bg-brand-100 text-brand-900',
+	teal: 'bg-teal-bg text-teal-fg',
 	tan: 'bg-tan-bg text-tan-fg',
+	blue: 'bg-blue-bg text-blue-fg',
+	purple: 'bg-purple-bg text-purple-fg',
+	orange: 'bg-orange-bg text-orange-fg',
+	pink: 'bg-pink-bg text-pink-fg',
+	info: 'bg-info-bg text-info-fg',
 	green: 'bg-green-bg text-green-fg',
 	lavender: 'bg-lavender-bg text-lavender-fg',
 	grey: 'bg-grey-bg text-grey-fg',

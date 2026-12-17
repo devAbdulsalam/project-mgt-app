@@ -29,37 +29,76 @@
 	--color-on-dark: #ffffff;
 	--color-on-dark-muted: #b9c8cf;
 
-	/* Semantic */
-	--color-success: #22a05b;
-	--color-success-bg: #ddf3e4;
-	--color-success-fg: #1e7a45;
-	--color-warning: #e0a100;
-	--color-warning-bg: #fdf3d0;
-	--color-warning-fg: #8a6a10;
-	--color-danger: #d93f3f;
-	--color-danger-bg: #fbdada;
+	/*
+	 * Colour families. Each has four parts:
+	 *   solid  — fills, icons, chart marks (text on it is white)
+	 *   -bg    — soft tint for pills, chips, icon wells
+	 *   -fg    — text on its -bg (all pass WCAG AA, 4.5:1+)
+	 *   -border — outlines and accents on white
+	 */
+	--color-green: #16a34a;
+	--color-green-bg: #dcfce7;
+	--color-green-fg: #15803d;
+	--color-green-border: #86efac;
+
+	--color-blue: #2563eb;
+	--color-blue-bg: #dbeafe;
+	--color-blue-fg: #1d4ed8;
+	--color-blue-border: #93c5fd;
+
+	--color-purple: #7c3aed;
+	--color-purple-bg: #ede9fe;
+	--color-purple-fg: #6d28d9;
+	--color-purple-border: #c4b5fd;
+
+	--color-red: #dc2626;
+	--color-red-bg: #fee2e2;
+	--color-red-fg: #b91c1c;
+	--color-red-border: #fca5a5;
+
+	--color-teal: #0d9488;
+	--color-teal-bg: #ccfbf1;
+	--color-teal-fg: #0f766e;
+	--color-teal-border: #5eead4;
+
+	--color-warning: #f59e0b;
+	--color-warning-bg: #fef3c7;
+	--color-warning-fg: #92400e;
+	--color-warning-border: #fcd34d;
+
+	--color-info: #0284c7;
+	--color-info-bg: #e0f2fe;
+	--color-info-fg: #0369a1;
+	--color-info-border: #7dd3fc;
+
+	--color-orange: #ea580c;
+	--color-orange-bg: #ffedd5;
+	--color-orange-fg: #c2410c;
+	--color-orange-border: #fdba74;
+
+	--color-pink: #db2777;
+	--color-pink-bg: #fce7f3;
+	--color-pink-fg: #be185d;
+
+	/* Semantic aliases — success is green, danger is red. */
+	--color-success: #16a34a;
+	--color-success-bg: #dcfce7;
+	--color-success-fg: #15803d;
+	--color-danger: #dc2626;
+	--color-danger-bg: #fee2e2;
 	--color-danger-fg: #b91c1c;
-	--color-info: #2b5aa0;
-	--color-info-bg: #dcebfa;
-	--color-info-fg: #2b5aa0;
-	--color-orange-bg: #ffe9d6;
-	--color-orange-fg: #b45309;
-	--color-purple-bg: #ece3f7;
-	--color-purple-fg: #6b3fa0;
 	--color-grey-bg: #e8eaed;
 	--color-grey-fg: #4b5563;
-	--color-high-bg: #fce1d6;
+	--color-high-bg: #ffedd5;
 	--color-high-fg: #c2410c;
-	--color-med-bg: #f3e6cf;
-	--color-med-fg: #8a6a1a;
+	--color-med-bg: #fef3c7;
+	--color-med-fg: #92400e;
 
-	/* Tints */
-	--color-lavender-bg: #dcd9f5;
-	--color-lavender-fg: #4b47b5;
-	--color-tan-bg: #f1dec4;
-	--color-tan-fg: #a0642b;
-	--color-green-bg: #d5eedc;
-	--color-green-fg: #1e7a45;
+	/* Older tints, kept for existing screens */
+	--color-lavender-bg: #e0e7ff;
+	--color-lavender-fg: #4338ca;
+	--color-tan-bg: #f5e6d3;
+	--color-tan-fg: #9a5b1f;
 
 	/* Shape */
 	--radius-sm: 8px;

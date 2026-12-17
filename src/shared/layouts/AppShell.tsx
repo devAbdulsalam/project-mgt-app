@@ -29,7 +29,7 @@ import { Avatar, LogoMark } from '@/shared/ui';
 import { CommandPalette } from '@/features/search/CommandPalette';
 import { BellPopover } from '@/features/notifications/components/BellPopover';
 import { useUnreadCount } from '@/features/notifications/api';
-import { sidebarNav, mobileTabs, clientSidebarNav, clientMobileTabs } from './nav';
+import { sidebarNav, mobileTabs, clientSidebarNav, clientMobileTabs, navAccent } from './nav';
 import { LogoutDialog } from './LogoutDialog';
 import patternBg from '@/assets/patterns/pattern4.png';
 
@@ -173,7 +173,7 @@ function NavLinks({
 					onClick={onNavigate}
 					title={collapsed ? item.label : undefined}
 					className={cn(
-						'relative mb-0.5 flex items-center gap-3 rounded-[10px] px-3.5 py-[11px] text-sm text-[#e6eef1] hover:bg-white/5',
+						'group relative mb-0.5 flex items-center gap-3 rounded-[10px] px-3.5 py-[11px] text-sm text-[#e6eef1] hover:bg-white/5',
 						collapsed && 'justify-center px-0',
 						flow
 							? 'nav-flow my-1 data-[status=active]:font-semibold data-[status=active]:text-brand-900 data-[status=active]:hover:bg-canvas'
@@ -184,7 +184,7 @@ function NavLinks({
 						size={18}
 						strokeWidth={1.7}
 						aria-hidden
-						className="shrink-0"
+						className={cn('shrink-0', navAccent[item.to]?.idle, flow && navAccent[item.to]?.active)}
 					/>
 					{!collapsed ? (
 						<span className="flex-1 truncate">{item.label}</span>

@@ -2,9 +2,10 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Calendar, DollarSign, Info } from 'lucide-react';
-import { Button, Dialog, Field, Input, Textarea } from '@/shared/ui';
+import { Button, Dialog, Field, Input, Select, Textarea } from '@/shared/ui';
 import { toast } from '@/shared/lib/toast-store';
 import { useProgramActions, useProgramList } from '../api';
+import { useProjects } from '@/api/resources';
 
 /**
  * Budgets are entered in naira and stored in kobo.
@@ -31,6 +32,7 @@ function buildSchema(programs: { key: string }[]) {
 			startsOn: z.string().optional(),
 			endsOn: z.string().optional(),
 			clientId: z.string().optional(),
+			projectId: z.string().optional(),
 		})
 		.refine(
 			(v) => !v.startsOn || !v.endsOn || v.endsOn >= v.startsOn,
@@ -51,13 +53,14 @@ export function NewProgramDialog({
 }) {
 	const { programs } = useProgramList(orgSlug, true);
 	const actions = useProgramActions(orgSlug);
+	const projectsQuery = useProjects(orgSlug);
 
 	const schema = buildSchema(programs);
 	type Values = z.infer<typeof schema>;
 
 	const form = useForm<Values>({
 		resolver: zodResolver(schema),
-		defaultValues: { name: '', key: '', description: '', budgetNaira: '', startsOn: '', endsOn: '' },
+		defaultValues: { name: '', key: '', description: '', budgetNaira: '', startsOn: '', endsOn: '', projectId: '' },
 	});
 
 	const { control, register, handleSubmit, formState, setError, reset, setValue } = form;
@@ -89,6 +92,7 @@ export function NewProgramDialog({
 			budgetAmount: budget,
 			startsOn: v.startsOn || undefined,
 			endsOn: v.endsOn || undefined,
+			projectId: v.projectId || undefined,
 		});
 
 		if (!key) return setError('key', { message: 'Could not create that programme' });
@@ -163,6 +167,16 @@ export function NewProgramDialog({
 						)}
 					</Field>
 
+					{projectsQuery.data ? (
+						<Field label="Project" hint="who can see it, its activities and expenses">
+							{(id) => (
+								<Select id={id} {...register('projectId')}>
+									<option value="">Whole workspace · all staff</option>
+									{projectsQuery.data.map((p) => <option key={p.id} value={p.id}>{p.name} · its people only</option>)}
+								</Select>
+							)}
+						</Field>
+					) : null}
 					<Field label="Description" error={formState.errors.description?.message}>
 						{(id) => (
 							<Textarea

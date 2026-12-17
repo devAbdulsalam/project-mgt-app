@@ -19,7 +19,7 @@ import {
 	type Period,
 	type PeriodSummaryDto,
 } from './period';
-import { Avatar, Button, Card, CardHeader, Select, StatTile } from '@/shared/ui';
+import { Avatar, Button, Card, CardHeader, Select, STAT_ACCENTS, StatTile } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { isLiveApi } from '@/shared/lib/live-api';
 import { useProjectList } from '@/features/projects/hooks/useProjectList';
@@ -104,8 +104,8 @@ export function PeriodReport({
 				<p className="mt-3 text-xs text-t2">Figures cover the projects you lead, belong to or created.</p>
 			) : null}
 			<div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-				{kpis.map((k) => (
-					<StatTile key={k.label} label={k.label} value={k.value} sub={k.sub} subTone={k.tone} />
+				{kpis.map((k, i) => (
+					<StatTile key={k.label} accent={STAT_ACCENTS[i % STAT_ACCENTS.length]} label={k.label} value={k.value} sub={k.sub} subTone={k.tone} />
 				))}
 			</div>
 			<div className="mt-4 grid gap-4 xl:grid-cols-[1.45fr_1fr] [&>*]:min-w-0">

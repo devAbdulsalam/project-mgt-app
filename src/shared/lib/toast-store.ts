@@ -4,7 +4,7 @@ export interface Toast {
 	id: number;
 	title: string;
 	description?: string;
-	tone?: 'default' | 'success' | 'danger';
+	tone?: 'default' | 'success' | 'danger' | 'warning' | 'info';
 	action?: { label: string; onClick: () => void };
 }
 

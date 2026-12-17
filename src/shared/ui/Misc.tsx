@@ -1,4 +1,5 @@
 import { forwardRef, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import type { StatAccent } from './meta';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { Button } from './Button';
@@ -69,12 +70,17 @@ export function Switch({ on, onChange, label, size = 'md' }: { on: boolean; onCh
 	);
 }
 
-export function StatTile({ label, value, sub, subTone, className }: { label: ReactNode; value: ReactNode; sub?: ReactNode; subTone?: 'good' | 'bad' | 'muted'; className?: string }) {
+const statAccent: Record<StatAccent, string> = {
+	green: 'before:bg-green', blue: 'before:bg-blue', purple: 'before:bg-purple', red: 'before:bg-red',
+	teal: 'before:bg-teal', warning: 'before:bg-warning', info: 'before:bg-info', orange: 'before:bg-orange',
+};
+
+export function StatTile({ label, value, sub, subTone, className, accent }: { label: ReactNode; value: ReactNode; sub?: ReactNode; subTone?: 'good' | 'bad' | 'muted'; className?: string; accent?: StatAccent }) {
 	return (
-		<div className={cn('card p-5', className)}>
+		<div className={cn('card relative overflow-hidden p-5', accent && "before:absolute before:inset-x-0 before:top-0 before:h-1 before:content-['']", accent && statAccent[accent], className)}>
 			<div className="text-[11px] font-semibold tracking-wider text-t2 uppercase">{label}</div>
 			<div className="tabular mt-3 text-[28px] leading-none font-semibold">{value}</div>
-			{sub ? <div className={cn('mt-2.5 text-xs', subTone === 'good' ? 'text-success' : subTone === 'bad' ? 'text-high-fg' : 'text-t2')}>{sub}</div> : null}
+			{sub ? <div className={cn('mt-2.5 text-xs', subTone === 'good' ? 'text-green-fg' : subTone === 'bad' ? 'text-red-fg' : 'text-t2')}>{sub}</div> : null}
 		</div>
 	);
 }

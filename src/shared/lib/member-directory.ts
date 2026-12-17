@@ -8,7 +8,7 @@ import { create } from 'zustand';
 import type { MemberRole, Tint, TeamMember } from '@/mocks/types';
 import type { MemberDto } from '@/api/resources';
 
-const TINTS: Tint[] = ['teal', 'tan', 'green', 'lavender', 'grey'];
+const TINTS: Tint[] = ['teal', 'blue', 'purple', 'green', 'orange', 'pink', 'info', 'lavender'];
 
 const ROLE_LABEL: Record<string, MemberRole> = {
 	owner: 'Admin',
